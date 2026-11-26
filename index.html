@@ -44,6 +44,24 @@ header .tot{font-size:14px;opacity:.9;margin-top:4px}
 .acts button{flex:1;padding:13px;border-radius:12px;border:0;font-size:16px;font-family:inherit}
 .ok{background:var(--g);color:#fff}.no{background:#e6eae8}
 .empty{text-align:center;color:var(--m);padding:40px 10px}
+.srow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee}
+.srow input[type=checkbox]{width:22px;height:22px;flex:none}
+.srow .sn{flex:1;font-weight:700;font-size:15px}
+.srow .sn small{display:block;font-weight:400;color:var(--m);font-size:12px}
+.srow input[type=tel]{width:130px;padding:8px;border:1px solid #cfd6d3;border-radius:8px;font-size:14px;font-family:inherit;direction:ltr;text-align:left}
+.sheet.tall{max-height:92vh;overflow:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.chips button{padding:8px 10px;border-radius:18px;border:1px solid var(--g);background:#fff;color:var(--g);font-size:13px;font-family:inherit}
+.sheet textarea{width:100%;min-height:90px;padding:12px;font-size:16px;border:1px solid #cfd6d3;border-radius:10px;font-family:inherit;margin:4px 0 6px}
+.prev{background:#f4f6f5;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
+.prev div{padding:6px 0;border-bottom:1px dashed #d5dad8}.prev div:last-child{border:0}
+.prev b{display:block;font-size:13px;color:var(--g)}
+.addc{display:flex;gap:6px;margin:8px 0}
+.addc input{flex:1;min-width:0;padding:10px;border:1px solid #cfd6d3;border-radius:8px;font-size:14px;font-family:inherit}
+.addc button{padding:10px 12px;border:0;border-radius:8px;background:var(--g);color:#fff;font-family:inherit}
+.sts div{padding:4px 0;font-size:14px}
+.selrow{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--m);margin-top:6px}
+.selrow button{background:none;border:0;color:var(--g);font-family:inherit;font-size:14px}
 </style>
 </head>
 <body>
@@ -56,6 +74,7 @@ header .tot{font-size:14px;opacity:.9;margin-top:4px}
   <div class="tools">
     <input id="q" placeholder="🔍 بحث بالاسم">
     <button id="exp">⬇️ تصدير</button>
+    <button id="smsBtn">📩 رسائل</button>
   </div>
   <div id="list"></div>
 </div>
@@ -81,6 +100,26 @@ header .tot{font-size:14px;opacity:.9;margin-top:4px}
     <div class="acts">
       <button class="no" id="cancel">إلغاء</button>
       <button class="ok" id="save">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="smsModal">
+  <div class="sheet tall">
+    <h3>📩 إرسال رسائل SMS</h3>
+    <div class="selrow"><span id="selCount">0 محدد</span><span><button id="selAll">تحديد الكل</button><button id="selNone">إلغاء التحديد</button></span></div>
+    <div id="sList"></div>
+    <div class="addc"><input id="nName" placeholder="اسم زبون جديد"><input id="nPhone" type="tel" placeholder="الهاتف" style="direction:ltr"><button id="nAdd">+</button></div>
+    <label>رسائل جاهزة</label>
+    <div class="chips" id="chips"></div>
+    <label>نص الرسالة (بتقدر تكتب {الاسم} و{المبلغ})</label>
+    <textarea id="smsText" placeholder="اكتب رسالتك هنا"></textarea>
+    <div id="prev"></div>
+    <div class="sts" id="sts"></div>
+    <div class="acts" style="margin-top:8px">
+      <button class="no" id="smsClose">إغلاق</button>
+      <button class="no" id="smsPrev">👁 معاينة</button>
+      <button class="ok" id="smsSend">إرسال</button>
     </div>
   </div>
 </div>
@@ -182,6 +221,83 @@ $("exp").onclick=()=>{
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
   a.download="debts.csv";a.click();
+};
+
+// ===== SMS =====
+const CKEY="customers_v1";
+let phones={};try{phones=JSON.parse(localStorage.getItem(CKEY)||"{}")}catch(e){}
+const savePhones=()=>localStorage.setItem(CKEY,JSON.stringify(phones));
+const SMSP=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()?Capacitor.Plugins.Sms:null;
+const TPL=[
+ ["تم الانتهاء من الغسيل","مرحباً {الاسم}، تم الانتهاء من غسيل ملابسكم وهي جاهزة للاستلام. شكراً لكم."],
+ ["تذكير بموعد الاستلام","مرحباً {الاسم}، نذكّركم بموعد استلام ملابسكم. بانتظاركم."],
+ ["تذكير بدفع الدين","مرحباً {الاسم}، نذكّركم بأن المبلغ المستحق عليكم {المبلغ} شيكل. نرجو التسديد في أقرب وقت. شكراً لكم."]
+];
+let sel=new Set();
+const balances=()=>{const b={};data.forEach(d=>b[d.name]=(b[d.name]||0)+d.amount);return b};
+const allNames=()=>[...new Set([...Object.keys(balances()),...Object.keys(phones)])].sort((a,b)=>a.localeCompare(b,"ar"));
+const cleanPhone=p=>norm(p||"").replace(/[^\d+]/g,"");
+function selCount(){$("selCount").textContent=sel.size+" محدد"}
+function renderSms(){
+  const b=balances();
+  const names=allNames();
+  $("sList").innerHTML=names.length?names.map(n=>`<div class="srow"><input type="checkbox" data-sel="${esc(n)}" ${sel.has(n)?"checked":""}><div class="sn">${esc(n)}<small>${b[n]>0?"عليه "+fmt(b[n])+" ₪":"لا دين"}</small></div><input type="tel" data-ph="${esc(n)}" value="${esc(phones[n]||"")}" placeholder="رقم الهاتف"></div>`).join(""):'<div class="empty">ما في زبائن بعد. أضف زبون من الأسفل.</div>';
+  $("chips").innerHTML=TPL.map((t,i)=>`<button data-t="${i}">${t[0]}</button>`).join("");
+  selCount();
+}
+$("smsBtn").onclick=()=>{$("prev").innerHTML="";$("sts").innerHTML="";renderSms();$("smsModal").classList.add("show")};
+$("smsClose").onclick=()=>$("smsModal").classList.remove("show");
+$("sList").onchange=e=>{const c=e.target.closest("[data-sel]");if(c){c.checked?sel.add(c.dataset.sel):sel.delete(c.dataset.sel);selCount()}};
+$("sList").oninput=e=>{const p=e.target.closest("[data-ph]");if(p){phones[p.dataset.ph]=p.value;savePhones()}};
+$("selAll").onclick=()=>{allNames().forEach(n=>sel.add(n));renderSms()};
+$("selNone").onclick=()=>{sel.clear();renderSms()};
+$("chips").onclick=e=>{const t=e.target.closest("[data-t]");if(t){$("smsText").value=TPL[+t.dataset.t][1]}};
+$("nAdd").onclick=()=>{
+  const n=$("nName").value.trim(),p=$("nPhone").value.trim();
+  if(!n){alert("اكتب اسم الزبون");return}
+  phones[n]=p;savePhones();sel.add(n);$("nName").value="";$("nPhone").value="";renderSms();
+};
+function msgFor(n){
+  const bal=balances()[n]||0;
+  return $("smsText").value.replace(/\{الاسم\}/g,n).replace(/\{المبلغ\}/g,fmt(Math.max(0,bal)));
+}
+function targets(){return [...sel].filter(n=>allNames().includes(n))}
+$("smsPrev").onclick=()=>{
+  const t=targets();
+  if(!t.length){alert("اختار زبون واحد على الأقل");return}
+  if(!$("smsText").value.trim()){alert("اكتب نص الرسالة");return}
+  $("prev").innerHTML='<div class="prev">'+t.map(n=>`<div><b>${esc(n)} — ${esc(cleanPhone(phones[n])||"بدون رقم ⚠️")}</b>${esc(msgFor(n))}</div>`).join("")+'</div>';
+};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let sending=false;
+$("smsSend").onclick=async()=>{
+  if(sending)return;
+  const t=targets();
+  if(!t.length){alert("اختار زبون واحد على الأقل");return}
+  if(!$("smsText").value.trim()){alert("اكتب نص الرسالة");return}
+  if(!confirm("إرسال الرسالة إلى "+t.length+" زبون؟"))return;
+  sending=true;$("smsSend").disabled=true;$("prev").innerHTML="";
+  $("sts").innerHTML=t.map((n,i)=>`<div id="st${i}">⏳ ${esc(n)} — بالانتظار</div>`).join("");
+  const set=(i,n,txt)=>{$("st"+i).textContent=txt+" "+n};
+  let ok=0;
+  for(let i=0;i<t.length;i++){
+    const n=t[i],ph=cleanPhone(phones[n]),msg=msgFor(n);
+    if(!ph){set(i,n,"❌ لا يوجد رقم —");continue}
+    set(i,n,"📤 جاري الإرسال —");
+    try{
+      if(SMSP){
+        const r=await SMSP.send({phone:ph,message:msg});
+        if(r.ok){ok++;set(i,n,"✅ تم الإرسال —")}else set(i,n,"❌ فشل الإرسال —");
+      }else{
+        location.href="sms:"+ph+"?body="+encodeURIComponent(msg);
+        ok++;set(i,n,"↗️ فُتح تطبيق الرسائل —");
+        if(i<t.length-1){await sleep(1500);if(!confirm("كمّل للزبون التالي؟"))break}
+      }
+    }catch(e){set(i,n,"❌ "+(e&&e.message==="permission"?"لم تُمنح صلاحية SMS":"فشل")+" —")}
+    await sleep(400);
+  }
+  $("sts").insertAdjacentHTML("beforeend",`<div><b>تم: ${ok} من ${t.length}</b></div>`);
+  sending=false;$("smsSend").disabled=false;
 };
 render();
 </script>

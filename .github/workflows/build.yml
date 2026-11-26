@@ -23,6 +23,116 @@ jobs:
           npx cap init "دفتر الديون" com.hamza.debts --web-dir www
           npx cap add android
           npx cap sync android
+      - name: Add native SMS plugin
+        run: |
+          D=android/app/src/main/java/com/hamza/debts
+          mkdir -p $D
+          cat > $D/MainActivity.java <<'JAVA'
+          package com.hamza.debts;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              registerPlugin(SmsPlugin.class);
+              super.onCreate(savedInstanceState);
+            }
+          }
+          JAVA
+          cat > $D/SmsPlugin.java <<'JAVA'
+          package com.hamza.debts;
+          import android.Manifest;
+          import android.app.Activity;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.telephony.SmsManager;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.PermissionState;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.getcapacitor.annotation.Permission;
+          import com.getcapacitor.annotation.PermissionCallback;
+          import java.util.ArrayList;
+          import java.util.concurrent.atomic.AtomicBoolean;
+          import java.util.concurrent.atomic.AtomicInteger;
+
+          @CapacitorPlugin(name = "Sms", permissions = {@Permission(strings = {Manifest.permission.SEND_SMS}, alias = "sms")})
+          public class SmsPlugin extends Plugin {
+            @PluginMethod
+            public void send(PluginCall call) {
+              if (getPermissionState("sms") != PermissionState.GRANTED) {
+                requestPermissionForAlias("sms", call, "smsPerm");
+                return;
+              }
+              doSend(call);
+            }
+
+            @PermissionCallback
+            private void smsPerm(PluginCall call) {
+              if (getPermissionState("sms") == PermissionState.GRANTED) doSend(call);
+              else call.reject("permission");
+            }
+
+            private void doSend(final PluginCall call) {
+              final String phone = call.getString("phone");
+              final String msg = call.getString("message");
+              if (phone == null || msg == null) { call.reject("bad"); return; }
+              try {
+                final Context ctx = getContext();
+                SmsManager sm = Build.VERSION.SDK_INT >= 31 ? ctx.getSystemService(SmsManager.class) : SmsManager.getDefault();
+                ArrayList<String> parts = sm.divideMessage(msg);
+                final String action = "com.hamza.debts.SMS_SENT_" + System.nanoTime();
+                final AtomicInteger left = new AtomicInteger(parts.size());
+                final AtomicBoolean failed = new AtomicBoolean(false);
+                final AtomicBoolean done = new AtomicBoolean(false);
+                ArrayList<PendingIntent> sent = new ArrayList<>();
+                for (int i = 0; i < parts.size(); i++) {
+                  Intent in = new Intent(action);
+                  in.setPackage(ctx.getPackageName());
+                  sent.add(PendingIntent.getBroadcast(ctx, i, in, PendingIntent.FLAG_IMMUTABLE));
+                }
+                final BroadcastReceiver r = new BroadcastReceiver() {
+                  @Override
+                  public void onReceive(Context c, Intent i) {
+                    if (getResultCode() != Activity.RESULT_OK) failed.set(true);
+                    if (left.decrementAndGet() == 0 && done.compareAndSet(false, true)) {
+                      try { c.unregisterReceiver(this); } catch (Exception e) {}
+                      JSObject o = new JSObject();
+                      o.put("ok", !failed.get());
+                      call.resolve(o);
+                    }
+                  }
+                };
+                ContextCompat.registerReceiver(ctx, r, new IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED);
+                new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                  @Override
+                  public void run() {
+                    if (done.compareAndSet(false, true)) {
+                      try { ctx.unregisterReceiver(r); } catch (Exception e) {}
+                      JSObject o = new JSObject();
+                      o.put("ok", true);
+                      call.resolve(o);
+                    }
+                  }
+                }, 25000);
+                sm.sendMultipartTextMessage(phone, null, parts, sent, null);
+              } catch (Exception e) {
+                call.reject(String.valueOf(e.getMessage()));
+              }
+            }
+          }
+          JAVA
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.SEND_SMS" />\n    <uses-feature android:name="android.hardware.telephony" android:required="false" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -n "SEND_SMS" android/app/src/main/AndroidManifest.xml
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug
