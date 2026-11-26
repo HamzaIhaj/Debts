@@ -2,88 +2,126 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#1f6f5c">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14532d">
 <title>دفتر الديون</title>
 <style>
-:root{--g:#1f6f5c;--bg:#f4f6f5;--card:#fff;--t:#1b1f1e;--m:#6b7573;--r:#c0392b}
+:root{--g:#14532d;--g2:#1f7a45;--gl:#e6f1ea;--bg:#f2f4f3;--card:#fff;--t:#17211c;--m:#6b7773;--r:#b42318;--line:#e4e8e6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--t);padding-bottom:140px}
-header{background:var(--g);color:#fff;padding:18px 16px}
-header h1{margin:0;font-size:20px}
-header .tot{font-size:14px;opacity:.9;margin-top:4px}
-.wrap{padding:12px}
-.card{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px #0001}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.name{font-weight:700;font-size:17px}
-.amt{font-weight:700;font-size:17px;color:var(--r)}
-.amt.zero{color:var(--g)}
-.hist{margin-top:8px;border-top:1px solid #eee;padding-top:6px;display:none}
+[hidden]{display:none!important}
+body{margin:0;font-family:"Segoe UI",Tahoma,system-ui,sans-serif;background:var(--bg);color:var(--t);padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+button{font-family:inherit}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.top{background:var(--g);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 18px 20px;position:sticky;top:0;z-index:3}
+.top h1{margin:0;font-size:20px;font-weight:700}
+.top p{margin:3px 0 0;font-size:13px;opacity:.75}
+.wrap{padding:14px}
+.hero{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;border-radius:20px;padding:20px;box-shadow:0 6px 18px #14532d40}
+.hero small{font-size:14px;opacity:.85}
+.hero .big{font-size:36px;font-weight:800;margin-top:4px;letter-spacing:.3px}
+.hero .big span{font-size:18px;font-weight:600;margin-inline-start:6px;opacity:.9}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:12px}
+.stat{background:var(--card);border-radius:16px;padding:12px 10px;text-align:center;box-shadow:0 1px 3px #0000000f}
+.stat b{display:block;font-size:18px;color:var(--g)}
+.stat span{font-size:12px;color:var(--m)}
+.tip{background:var(--gl);color:var(--g);border-radius:16px;padding:14px;margin-top:12px;font-size:14px;line-height:1.7}
+.tools{display:flex;gap:8px;margin-bottom:12px}
+.search{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 12px}
+.search svg{width:20px;height:20px;color:var(--m)}
+.search input{flex:1;border:0;outline:0;padding:13px 0;font-size:15px;background:none;font-family:inherit}
+.ibtn{width:48px;border:1px solid var(--line);background:#fff;border-radius:14px;color:var(--g);display:flex;align-items:center;justify-content:center}
+.card{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px #0000000f}
+.row{display:flex;align-items:center;gap:12px}
+.av{width:42px;height:42px;border-radius:50%;background:var(--gl);color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex:none}
+.info{flex:1;min-width:0}
+.name{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:12px;color:var(--m);margin-top:2px}
+.amt{font-weight:800;font-size:16px;color:var(--r);white-space:nowrap}
+.amt.zero{color:var(--g2)}
+.hist{margin-top:10px;border-top:1px solid var(--line);padding-top:6px;display:none}
 .hist.open{display:block}
-.h{display:flex;justify-content:space-between;font-size:14px;padding:5px 0;color:var(--m)}
-.h button{background:none;border:0;color:var(--r);font-size:13px}
-.plus{color:var(--r)}.minus{color:var(--g)}
-.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:12px 16px 18px;box-shadow:0 -2px 10px #0002;text-align:center}
-#mic{width:74px;height:74px;border-radius:50%;border:0;background:var(--g);color:#fff;font-size:32px;box-shadow:0 4px 12px #0003}
-#mic.on{background:var(--r);animation:p 1s infinite}
-@keyframes p{50%{transform:scale(1.1)}}
-.hint{font-size:13px;color:var(--m);margin-top:6px;min-height:18px}
-.tools{display:flex;gap:8px;margin-bottom:10px}
-.tools button,.tools input{flex:1;padding:10px;border-radius:10px;border:1px solid #d5dad8;background:#fff;font-size:14px;font-family:inherit}
-.modal{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;z-index:5}
+.h{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:6px 0;color:var(--m)}
+.h button{background:none;border:0;color:var(--r);font-size:13px;padding:4px 6px}
+.plus{color:var(--r)}.minus{color:var(--g2)}
+.empty{text-align:center;color:var(--m);padding:40px 10px;line-height:1.8}
+.hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));background:#17211cee;color:#fff;font-size:14px;padding:9px 16px;border-radius:20px;z-index:4;max-width:90%;text-align:center}
+.hint:empty{display:none}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(8px + env(safe-area-inset-bottom));z-index:4}
+nav button{background:none;border:0;color:var(--m);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;padding:4px 0}
+nav button.act{color:var(--g);font-weight:700}
+nav #mic{width:62px;height:62px;border-radius:50%;background:var(--g);color:#fff;margin:-26px auto 0;box-shadow:0 6px 16px #14532d59;border:4px solid var(--bg);justify-content:center}
+nav #mic svg{width:28px;height:28px}
+nav #mic.on{background:var(--r);animation:p 1s infinite}
+@keyframes p{50%{transform:scale(1.08)}}
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;z-index:8}
 .modal.show{display:flex}
-.sheet{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px}
-.sheet h3{margin:0 0 6px}
+.sheet{background:#fff;width:100%;border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 6px;color:var(--g)}
 .sheet .heard{font-size:13px;color:var(--m);margin-bottom:10px}
 .sheet label{font-size:13px;color:var(--m)}
-.sheet input[type=text],.sheet input[type=number]{width:100%;padding:12px;font-size:17px;border:1px solid #cfd6d3;border-radius:10px;margin:4px 0 10px;font-family:inherit}
+.sheet input[type=text],.sheet input[type=number]{width:100%;padding:12px;font-size:17px;border:1px solid #cfd6d3;border-radius:12px;margin:4px 0 10px;font-family:inherit}
 .seg{display:flex;gap:8px;margin-bottom:12px}
-.seg button{flex:1;padding:10px;border-radius:10px;border:1px solid #cfd6d3;background:#fff;font-size:15px;font-family:inherit}
+.seg button{flex:1;padding:11px;border-radius:12px;border:1px solid #cfd6d3;background:#fff;font-size:15px}
 .seg button.act{background:var(--g);color:#fff;border-color:var(--g)}
 .acts{display:flex;gap:8px}
-.acts button{flex:1;padding:13px;border-radius:12px;border:0;font-size:16px;font-family:inherit}
+.acts button{flex:1;padding:13px;border-radius:12px;border:0;font-size:16px}
 .ok{background:var(--g);color:#fff}.no{background:#e6eae8}
-.empty{text-align:center;color:var(--m);padding:40px 10px}
 .srow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee}
-.srow input[type=checkbox]{width:22px;height:22px;flex:none}
+.srow input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--g)}
 .srow .sn{flex:1;font-weight:700;font-size:15px}
 .srow .sn small{display:block;font-weight:400;color:var(--m);font-size:12px}
 .srow input[type=tel]{width:130px;padding:8px;border:1px solid #cfd6d3;border-radius:8px;font-size:14px;font-family:inherit;direction:ltr;text-align:left}
 .sheet.tall{max-height:92vh;overflow:auto}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
-.chips button{padding:8px 10px;border-radius:18px;border:1px solid var(--g);background:#fff;color:var(--g);font-size:13px;font-family:inherit}
-.sheet textarea{width:100%;min-height:90px;padding:12px;font-size:16px;border:1px solid #cfd6d3;border-radius:10px;font-family:inherit;margin:4px 0 6px}
-.prev{background:#f4f6f5;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
+.chips button{padding:8px 10px;border-radius:18px;border:1px solid var(--g);background:#fff;color:var(--g);font-size:13px}
+.sheet textarea{width:100%;min-height:90px;padding:12px;font-size:16px;border:1px solid #cfd6d3;border-radius:12px;font-family:inherit;margin:4px 0 6px}
+.prev{background:var(--bg);border-radius:12px;padding:8px 10px;margin:8px 0;font-size:14px}
 .prev div{padding:6px 0;border-bottom:1px dashed #d5dad8}.prev div:last-child{border:0}
 .prev b{display:block;font-size:13px;color:var(--g)}
 .addc{display:flex;gap:6px;margin:8px 0}
-.addc input{flex:1;min-width:0;padding:10px;border:1px solid #cfd6d3;border-radius:8px;font-size:14px;font-family:inherit}
-.addc button{padding:10px 12px;border:0;border-radius:8px;background:var(--g);color:#fff;font-family:inherit}
+.addc input{flex:1;min-width:0;padding:10px;border:1px solid #cfd6d3;border-radius:10px;font-size:14px;font-family:inherit}
+.addc button{padding:10px 14px;border:0;border-radius:10px;background:var(--g);color:#fff}
 .sts div{padding:4px 0;font-size:14px}
 .selrow{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--m);margin-top:6px}
-.selrow button{background:none;border:0;color:var(--g);font-family:inherit;font-size:14px}
+.selrow button{background:none;border:0;color:var(--g);font-size:14px}
 </style>
 </head>
 <body>
-<header>
-  <h1>📒 دفتر الديون</h1>
-  <div class="tot" id="total"></div>
-</header>
+<div class="top">
+  <h1 id="ttl">لوحة التحكم</h1>
+  <p>دفتر الديون</p>
+</div>
 
-<div class="wrap">
+<section id="tab-home" class="wrap">
+  <div class="hero">
+    <small>الرصيد المتبقي على الزبائن</small>
+    <div class="big"><b id="dRem">0</b><span>₪</span></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="dDebt">0</b><span>إجمالي الديون</span></div>
+    <div class="stat"><b id="dPaid">0</b><span>المبالغ المحصّلة</span></div>
+    <div class="stat"><b id="dCust">0</b><span>عدد الزبائن</span></div>
+  </div>
+  <div class="tip" id="tip">اضغط زر المايك بالأسفل واحكي مثلاً: «سجّل على أحمد خمسين شيكل»، أو استخدم زر «يدوي» للإضافة بالكتابة.</div>
+</section>
+
+<section id="tab-cust" class="wrap" hidden>
   <div class="tools">
-    <input id="q" placeholder="🔍 بحث بالاسم">
-    <button id="exp">⬇️ تصدير</button>
-    <button id="smsBtn">📩 رسائل</button>
+    <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="بحث بالاسم"></label>
+    <button class="ibtn" id="exp" aria-label="تصدير"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg></button>
   </div>
   <div id="list"></div>
-</div>
+</section>
 
-<div class="bar">
-  <button id="mic" aria-label="تسجيل صوتي">🎤</button>
-  <div class="hint" id="hint">اضغط واحكي: «سجّل على أحمد خمسين شيكل»</div>
-  <div class="hint"><a href="#" id="typed" style="color:var(--g)">أو اكتب يدوياً</a></div>
-</div>
+<div class="hint" id="hint"></div>
+
+<nav>
+  <button id="nav-home" class="act"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>الرئيسية</button>
+  <button id="nav-cust"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 1.8 4.5 4.5"/></svg>الزبائن</button>
+  <button id="mic" aria-label="تسجيل صوتي"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <button id="typed"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>يدوي</button>
+  <button id="smsBtn"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>رسائل</button>
+</nav>
 
 <div class="modal" id="modal">
   <div class="sheet">
@@ -186,7 +224,7 @@ $("mic").onclick=()=>{
   rec.onerror=e=>{$("hint").textContent=e.error==="not-allowed"?"لازم تسمح للمايك":"صار خطأ: "+e.error};
   rec.onresult=e=>{
     const txt=e.results[0][0].transcript;
-    $("hint").textContent="اضغط واحكي: «سجّل على أحمد خمسين شيكل»";
+    $("hint").textContent="";
     showForm(txt,parse(txt));
   };
   try{rec.start()}catch(err){}
@@ -199,12 +237,14 @@ function render(){
   let names=Object.keys(by).filter(n=>!q||n.includes(q));
   names.sort((a,b)=>sum(by[b])-sum(by[a]));
   const all=data.reduce((s,d)=>s+d.amount,0);
-  $("total").textContent="إجمالي الديون: "+fmt(all)+" ₪";
-  if(!names.length){$("list").innerHTML='<div class="empty">ما في ديون مسجلة بعد.<br>اضغط المايك وسجّل أول دين.</div>';return}
+  const dTot=data.filter(d=>d.amount>0).reduce((x,d)=>x+d.amount,0),pTot=data.filter(d=>d.amount<0).reduce((x,d)=>x-d.amount,0);
+  $("dRem").textContent=fmt(all);$("dDebt").textContent=fmt(dTot);$("dPaid").textContent=fmt(pTot);$("dCust").textContent=Object.keys(by).length;
+  $("tip").hidden=data.length>0;
+  if(!names.length){$("list").innerHTML='<div class="empty">ما في زبائن بعد.<br>اضغط المايك وسجّل أول دين.</div>';return}
   $("list").innerHTML=names.map(n=>{
     const s=sum(by[n]);
     const hist=by[n].slice().reverse().map(d=>`<div class="h"><span>${new Date(d.date).toLocaleDateString("ar")} · <span class="${d.amount>0?"plus":"minus"}">${d.amount>0?"دين":"تسديد"} ${fmt(Math.abs(d.amount))}</span></span><button data-del="${d.id}">حذف</button></div>`).join("");
-    return `<div class="card"><div class="row" data-n="${esc(n)}"><span class="name">${esc(n)}</span><span class="amt ${s<=0?"zero":""}">${fmt(s)} ₪</span></div><div class="hist ${open[n]?"open":""}">${hist}</div></div>`;
+    return `<div class="card"><div class="row" data-n="${esc(n)}"><div class="av">${esc(n.trim().charAt(0))}</div><div class="info"><div class="name">${esc(n)}</div><div class="sub">${by[n].length} عمليات</div></div><span class="amt ${s<=0?"zero":""}">${fmt(s)} ₪</span></div><div class="hist ${open[n]?"open":""}">${hist}</div></div>`;
   }).join("");
 }
 const sum=a=>a.reduce((s,d)=>s+d.amount,0);
@@ -299,6 +339,17 @@ $("smsSend").onclick=async()=>{
   $("sts").insertAdjacentHTML("beforeend",`<div><b>تم: ${ok} من ${t.length}</b></div>`);
   sending=false;$("smsSend").disabled=false;
 };
+
+// ===== Tabs & hint =====
+function showTab(t){
+  ["home","cust"].forEach(x=>{$("tab-"+x).hidden=x!==t;$("nav-"+x).classList.toggle("act",x===t)});
+  $("ttl").textContent=t==="home"?"لوحة التحكم":"الزبائن";
+  window.scrollTo(0,0);
+}
+$("nav-home").onclick=()=>showTab("home");
+$("nav-cust").onclick=()=>showTab("cust");
+let hintT;
+new MutationObserver(()=>{clearTimeout(hintT);const t=$("hint").textContent;if(t&&t!=="عم أسمعك…")hintT=setTimeout(()=>{$("hint").textContent=""},4000)}).observe($("hint"),{childList:true,characterData:true,subtree:true});
 render();
 </script>
 </body>
