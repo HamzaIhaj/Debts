@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#1f6f5c">
+<title>دفتر الديون</title>
+<style>
+:root{--g:#1f6f5c;--bg:#f4f6f5;--card:#fff;--t:#1b1f1e;--m:#6b7573;--r:#c0392b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--t);padding-bottom:140px}
+header{background:var(--g);color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:20px}
+header .tot{font-size:14px;opacity:.9;margin-top:4px}
+.wrap{padding:12px}
+.card{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px #0001}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.name{font-weight:700;font-size:17px}
+.amt{font-weight:700;font-size:17px;color:var(--r)}
+.amt.zero{color:var(--g)}
+.hist{margin-top:8px;border-top:1px solid #eee;padding-top:6px;display:none}
+.hist.open{display:block}
+.h{display:flex;justify-content:space-between;font-size:14px;padding:5px 0;color:var(--m)}
+.h button{background:none;border:0;color:var(--r);font-size:13px}
+.plus{color:var(--r)}.minus{color:var(--g)}
+.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:12px 16px 18px;box-shadow:0 -2px 10px #0002;text-align:center}
+#mic{width:74px;height:74px;border-radius:50%;border:0;background:var(--g);color:#fff;font-size:32px;box-shadow:0 4px 12px #0003}
+#mic.on{background:var(--r);animation:p 1s infinite}
+@keyframes p{50%{transform:scale(1.1)}}
+.hint{font-size:13px;color:var(--m);margin-top:6px;min-height:18px}
+.tools{display:flex;gap:8px;margin-bottom:10px}
+.tools button,.tools input{flex:1;padding:10px;border-radius:10px;border:1px solid #d5dad8;background:#fff;font-size:14px;font-family:inherit}
+.modal{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;z-index:5}
+.modal.show{display:flex}
+.sheet{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px}
+.sheet h3{margin:0 0 6px}
+.sheet .heard{font-size:13px;color:var(--m);margin-bottom:10px}
+.sheet label{font-size:13px;color:var(--m)}
+.sheet input[type=text],.sheet input[type=number]{width:100%;padding:12px;font-size:17px;border:1px solid #cfd6d3;border-radius:10px;margin:4px 0 10px;font-family:inherit}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.seg button{flex:1;padding:10px;border-radius:10px;border:1px solid #cfd6d3;background:#fff;font-size:15px;font-family:inherit}
+.seg button.act{background:var(--g);color:#fff;border-color:var(--g)}
+.acts{display:flex;gap:8px}
+.acts button{flex:1;padding:13px;border-radius:12px;border:0;font-size:16px;font-family:inherit}
+.ok{background:var(--g);color:#fff}.no{background:#e6eae8}
+.empty{text-align:center;color:var(--m);padding:40px 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📒 دفتر الديون</h1>
+  <div class="tot" id="total"></div>
+</header>
+
+<div class="wrap">
+  <div class="tools">
+    <input id="q" placeholder="🔍 بحث بالاسم">
+    <button id="exp">⬇️ تصدير</button>
+  </div>
+  <div id="list"></div>
+</div>
+
+<div class="bar">
+  <button id="mic" aria-label="تسجيل صوتي">🎤</button>
+  <div class="hint" id="hint">اضغط واحكي: «سجّل على أحمد خمسين شيكل»</div>
+  <div class="hint"><a href="#" id="typed" style="color:var(--g)">أو اكتب يدوياً</a></div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <h3>تأكيد التسجيل</h3>
+    <div class="heard" id="heard"></div>
+    <div class="seg">
+      <button id="bDebt" class="act">دين جديد</button>
+      <button id="bPay">تسديد</button>
+    </div>
+    <label>الاسم</label>
+    <input type="text" id="fName">
+    <label>المبلغ (₪)</label>
+    <input type="number" id="fAmt" inputmode="decimal">
+    <div class="acts">
+      <button class="no" id="cancel">إلغاء</button>
+      <button class="ok" id="save">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY="debts_v1";
+let data=[];try{data=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){}
+let mode="debt", open={};
+const $=id=>document.getElementById(id);
+const persist=()=>localStorage.setItem(KEY,JSON.stringify(data));
+const fmt=n=>(Math.round(n*100)/100).toLocaleString("en-US");
+
+function norm(s){
+  return s.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/٫/g,".").replace(/٬/g,"");
+}
+const STOP=new Set(["سجل","سجّل","سجلي","سجلّي","ضيف","اضف","أضف","اكتب","على","عليه","عليها","عند","دين","ديّن","ديون","شيكل","شيقل","شواكل","شيكلات","ش","دينار","دنانير","دولار","ريال","مبلغ","المبلغ","بمبلغ","ب","يعني","لـ","سدد","سداد","دفع","دفعة","حاسب","نزل","نزّل","من","حساب","حسابه","الدين","اله","له","لو","تسجيل"]);
+const PAY=/(سدد|سداد|دفع|دفعة|حاسب|نزل|نزّل)/;
+function parse(text){
+  const t=norm(text);
+  const m=t.match(/\d+(?:\.\d+)?/);
+  const amount=m?parseFloat(m[0]):"";
+  let words=t.replace(m?m[0]:"","").replace(/[.,،؟?!]/g," ").split(/\s+/).filter(w=>w&&!STOP.has(w));
+  return {name:words.join(" ").trim(),amount,pay:PAY.test(t)};
+}
+
+function setMode(m){mode=m;$("bDebt").classList.toggle("act",m==="debt");$("bPay").classList.toggle("act",m==="pay")}
+$("bDebt").onclick=()=>setMode("debt");$("bPay").onclick=()=>setMode("pay");
+
+function showForm(heard,p){
+  $("heard").textContent=heard?("سمعت: «"+heard+"»"):"";
+  $("fName").value=p.name||"";$("fAmt").value=p.amount||"";
+  setMode(p.pay?"pay":"debt");
+  $("modal").classList.add("show");
+}
+$("cancel").onclick=()=>$("modal").classList.remove("show");
+$("save").onclick=()=>{
+  const name=$("fName").value.trim(),amt=parseFloat($("fAmt").value);
+  if(!name||!(amt>0)){alert("لازم اسم ومبلغ صحيح");return}
+  data.push({id:Date.now(),name,amount:mode==="pay"?-amt:amt,date:new Date().toISOString()});
+  persist();$("modal").classList.remove("show");render();
+};
+$("typed").onclick=e=>{e.preventDefault();showForm("",{})};
+
+// Voice
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,on=false;
+$("mic").onclick=()=>{
+  if(!SR){$("hint").textContent="المتصفح ما بدعم التعرف على الصوت. افتح الملف بـ Chrome.";return}
+  if(on){rec&&rec.stop();return}
+  rec=new SR();rec.lang="ar-PS";rec.interimResults=false;rec.maxAlternatives=1;
+  rec.onstart=()=>{on=true;$("mic").classList.add("on");$("hint").textContent="عم أسمعك…"};
+  rec.onend=()=>{on=false;$("mic").classList.remove("on")};
+  rec.onerror=e=>{$("hint").textContent=e.error==="not-allowed"?"لازم تسمح للمايك":"صار خطأ: "+e.error};
+  rec.onresult=e=>{
+    const txt=e.results[0][0].transcript;
+    $("hint").textContent="اضغط واحكي: «سجّل على أحمد خمسين شيكل»";
+    showForm(txt,parse(txt));
+  };
+  try{rec.start()}catch(err){}
+};
+
+function render(){
+  const q=$("q").value.trim();
+  const by={};
+  data.forEach(d=>{(by[d.name]=by[d.name]||[]).push(d)});
+  let names=Object.keys(by).filter(n=>!q||n.includes(q));
+  names.sort((a,b)=>sum(by[b])-sum(by[a]));
+  const all=data.reduce((s,d)=>s+d.amount,0);
+  $("total").textContent="إجمالي الديون: "+fmt(all)+" ₪";
+  if(!names.length){$("list").innerHTML='<div class="empty">ما في ديون مسجلة بعد.<br>اضغط المايك وسجّل أول دين.</div>';return}
+  $("list").innerHTML=names.map(n=>{
+    const s=sum(by[n]);
+    const hist=by[n].slice().reverse().map(d=>`<div class="h"><span>${new Date(d.date).toLocaleDateString("ar")} · <span class="${d.amount>0?"plus":"minus"}">${d.amount>0?"دين":"تسديد"} ${fmt(Math.abs(d.amount))}</span></span><button data-del="${d.id}">حذف</button></div>`).join("");
+    return `<div class="card"><div class="row" data-n="${esc(n)}"><span class="name">${esc(n)}</span><span class="amt ${s<=0?"zero":""}">${fmt(s)} ₪</span></div><div class="hist ${open[n]?"open":""}">${hist}</div></div>`;
+  }).join("");
+}
+const sum=a=>a.reduce((s,d)=>s+d.amount,0);
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+$("list").onclick=e=>{
+  const del=e.target.closest("[data-del]");
+  if(del){if(confirm("حذف هالسجل؟")){data=data.filter(d=>d.id!=del.dataset.del);persist();render()}return}
+  const r=e.target.closest("[data-n]");
+  if(r){const n=r.dataset.n;open[n]=!open[n];render()}
+};
+$("q").oninput=render;
+$("exp").onclick=()=>{
+  let csv="\ufeffالاسم,المبلغ,النوع,التاريخ\n"+data.map(d=>[d.name,Math.abs(d.amount),d.amount>0?"دين":"تسديد",d.date.slice(0,10)].join(",")).join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download="debts.csv";a.click();
+};
+render();
+</script>
+</body>
+</html>
