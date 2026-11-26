@@ -127,7 +127,18 @@ $("typed").onclick=e=>{e.preventDefault();showForm("",{})};
 // Voice
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,on=false;
+const NP=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()?Capacitor.Plugins.SpeechRecognition:null;
+async function nativeListen(){
+  try{
+    const p=await NP.requestPermissions();
+    if(p.speechRecognition!=="granted"){$("hint").textContent="لازم تسمح للمايك";return}
+    const r=await NP.start({language:"ar-PS",maxResults:1,prompt:"احكي: سجّل على أحمد 50 شيكل",partialResults:false,popup:true});
+    const txt=(r.matches&&r.matches[0])||"";
+    if(txt)showForm(txt,parse(txt));
+  }catch(e){$("hint").textContent="صار خطأ بالصوت"}
+}
 $("mic").onclick=()=>{
+  if(NP){nativeListen();return}
   if(!SR){$("hint").textContent="المتصفح ما بدعم التعرف على الصوت. افتح الملف بـ Chrome.";return}
   if(on){rec&&rec.stop();return}
   rec=new SR();rec.lang="ar-PS";rec.interimResults=false;rec.maxAlternatives=1;
