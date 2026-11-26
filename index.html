@@ -103,6 +103,15 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
     <div class="stat"><b id="dCust">0</b><span>عدد الزبائن</span></div>
   </div>
   <div class="tip" id="tip">اضغط زر المايك بالأسفل واحكي مثلاً: «سجّل على أحمد خمسين شيكل»، أو استخدم زر «يدوي» للإضافة بالكتابة.</div>
+  <div class="card" style="margin-top:12px">
+    <div class="name">النسخ الاحتياطي</div>
+    <div class="sub" id="bkInfo">لم تُحفظ نسخة بعد</div>
+    <div class="acts" style="margin-top:12px">
+      <button class="ok" id="bkSave">⬇ حفظ نسخة</button>
+      <button class="no" id="bkLoad">⬆ استيراد نسخة</button>
+    </div>
+    <input type="file" id="impFile" accept=".json,application/json" hidden>
+  </div>
 </section>
 
 <section id="tab-cust" class="wrap" hidden>
@@ -138,6 +147,19 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
     <div class="acts">
       <button class="no" id="cancel">إلغاء</button>
       <button class="ok" id="save">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="impModal">
+  <div class="sheet">
+    <h3>استيراد نسخة احتياطية</h3>
+    <div class="heard" id="impInfo"></div>
+    <div class="heard"><b>استبدال:</b> بتتحذف البيانات الحالية وبتصير مثل النسخة (بنحفظ نسخة أمان تلقائياً قبلها).<br><b>دمج:</b> بنضيف العمليات الناقصة بدون تكرار وبدون حذف شي.</div>
+    <div class="acts" style="flex-wrap:wrap">
+      <button class="ok" id="impReplace">استبدال</button>
+      <button class="ok" id="impMerge" style="background:var(--g2)">دمج</button>
+      <button class="no" id="impCancel" style="flex-basis:100%">إلغاء</button>
     </div>
   </div>
 </div>
@@ -258,9 +280,7 @@ $("list").onclick=e=>{
 $("q").oninput=render;
 $("exp").onclick=()=>{
   let csv="\ufeffالاسم,المبلغ,النوع,التاريخ\n"+data.map(d=>[d.name,Math.abs(d.amount),d.amount>0?"دين":"تسديد",d.date.slice(0,10)].join(",")).join("\n");
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
-  a.download="debts.csv";a.click();
+  saveFile("debts.csv",csv,"text/csv").catch(()=>alert("تعذر حفظ الملف"));
 };
 
 // ===== SMS =====
@@ -350,6 +370,72 @@ $("nav-home").onclick=()=>showTab("home");
 $("nav-cust").onclick=()=>showTab("cust");
 let hintT;
 new MutationObserver(()=>{clearTimeout(hintT);const t=$("hint").textContent;if(t&&t!=="عم أسمعك…")hintT=setTimeout(()=>{$("hint").textContent=""},4000)}).observe($("hint"),{childList:true,characterData:true,subtree:true});
+
+// ===== Backup / Restore =====
+async function saveFile(name,text,mime){
+  const nat=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform();
+  if(nat&&Capacitor.Plugins.Filesystem&&Capacitor.Plugins.Share){
+    const r=await Capacitor.Plugins.Filesystem.writeFile({path:name,data:text,directory:"CACHE",encoding:"utf8"});
+    await Capacitor.Plugins.Share.share({title:name,url:r.uri,dialogTitle:"احفظ الملف"});
+    return;
+  }
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type:mime}));
+  a.download=name;a.click();
+}
+function bkInfo(){
+  let t="لم تُحفظ نسخة بعد";
+  try{const x=localStorage.getItem("last_backup");if(x)t="آخر نسخة: "+new Date(x).toLocaleString("ar")}catch(e){}
+  $("bkInfo").textContent=t;
+}
+$("bkSave").onclick=async()=>{
+  const day=new Date().toISOString().slice(0,10);
+  const obj={app:"debts",version:1,exportedAt:new Date().toISOString(),debts:data,customers:phones};
+  try{
+    await saveFile("debts-backup-"+day+".json",JSON.stringify(obj),"application/json");
+    localStorage.setItem("last_backup",new Date().toISOString());bkInfo();
+  }catch(e){alert("تعذر حفظ النسخة")}
+};
+$("bkLoad").onclick=()=>{$("impFile").value="";$("impFile").click()};
+let pending=null;
+$("impFile").onchange=()=>{
+  const f=$("impFile").files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      let o=JSON.parse(r.result);
+      if(Array.isArray(o))o={debts:o,customers:{}};
+      if(!o||!Array.isArray(o.debts))throw 0;
+      const debts=o.debts.filter(d=>d&&typeof d.name==="string"&&d.name.trim()&&typeof d.amount==="number"&&isFinite(d.amount)&&d.amount!==0&&d.id!=null&&typeof d.date==="string");
+      const cust={};
+      if(o.customers&&typeof o.customers==="object")Object.keys(o.customers).forEach(k=>{if(typeof o.customers[k]==="string")cust[k]=o.customers[k]});
+      pending={debts,cust};
+      $("impInfo").textContent="الملف فيه "+debts.length+" عملية و"+Object.keys(cust).length+" رقم هاتف. عندك حالياً "+data.length+" عملية.";
+      $("impModal").classList.add("show");
+    }catch(e){alert("الملف مش نسخة احتياطية صالحة")}
+  };
+  r.onerror=()=>alert("تعذر قراءة الملف");
+  r.readAsText(f);
+};
+$("impCancel").onclick=()=>{pending=null;$("impModal").classList.remove("show")};
+function applyImport(replace){
+  if(!pending)return;
+  try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones}))}catch(e){}
+  if(replace){
+    const seen=new Set();
+    data=pending.debts.filter(d=>!seen.has(d.id)&&seen.add(d.id));
+    phones=Object.assign({},pending.cust);
+  }else{
+    const ids=new Set(data.map(d=>d.id));
+    pending.debts.forEach(d=>{if(!ids.has(d.id)){ids.add(d.id);data.push(d)}});
+    Object.keys(pending.cust).forEach(k=>{if(!phones[k])phones[k]=pending.cust[k]});
+  }
+  persist();savePhones();pending=null;
+  $("impModal").classList.remove("show");render();alert("تم الاستيراد");
+}
+$("impReplace").onclick=()=>applyImport(true);
+$("impMerge").onclick=()=>applyImport(false);
+bkInfo();
 render();
 </script>
 </body>
