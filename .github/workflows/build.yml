@@ -120,6 +120,7 @@ jobs:
                 final String action = "com.hamza.debts.SMS_SENT_" + System.nanoTime();
                 final AtomicInteger left = new AtomicInteger(parts.size());
                 final AtomicBoolean failed = new AtomicBoolean(false);
+                final AtomicInteger code = new AtomicInteger(0);
                 final AtomicBoolean done = new AtomicBoolean(false);
                 ArrayList<PendingIntent> sent = new ArrayList<>();
                 for (int i = 0; i < parts.size(); i++) {
@@ -130,11 +131,12 @@ jobs:
                 final BroadcastReceiver r = new BroadcastReceiver() {
                   @Override
                   public void onReceive(Context c, Intent i) {
-                    if (getResultCode() != Activity.RESULT_OK) failed.set(true);
+                    if (getResultCode() != Activity.RESULT_OK) { failed.set(true); code.compareAndSet(0, getResultCode()); }
                     if (left.decrementAndGet() == 0 && done.compareAndSet(false, true)) {
                       try { c.unregisterReceiver(this); } catch (Exception e) {}
                       JSObject o = new JSObject();
                       o.put("ok", !failed.get());
+                      o.put("code", code.get());
                       call.resolve(o);
                     }
                   }
@@ -146,7 +148,8 @@ jobs:
                     if (done.compareAndSet(false, true)) {
                       try { ctx.unregisterReceiver(r); } catch (Exception e) {}
                       JSObject o = new JSObject();
-                      o.put("ok", true);
+                      o.put("ok", false);
+                      o.put("code", -1);
                       call.resolve(o);
                     }
                   }

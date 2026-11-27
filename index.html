@@ -261,13 +261,16 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
 <div class="modal" id="smsModal">
   <div class="sheet tall">
     <h3>📩 إرسال رسائل SMS</h3>
+    <div class="addc"><input id="sq" placeholder="🔍 بحث بالاسم أو الرقم"></div>
+    <div class="chips" style="margin:0 0 4px"><button id="selDebt">عليهم دين</button><button id="selReady">طلباتهم جاهزة</button></div>
     <div class="selrow"><span id="selCount">0 محدد</span><span><button id="selAll">تحديد الكل</button><button id="selNone">إلغاء التحديد</button></span></div>
     <div id="sList"></div>
     <div class="addc"><input id="nName" placeholder="اسم زبون جديد"><input id="nPhone" type="tel" placeholder="الهاتف" style="direction:ltr"><button id="nPick" class="pk" hidden aria-label="جهات الاتصال">📇</button><button id="nAdd">+</button></div>
     <label>رسائل جاهزة</label>
     <div class="chips" id="chips"></div>
-    <label>نص الرسالة (بتقدر تكتب {الاسم} و{المبلغ})</label>
+    <label>نص الرسالة (بتقدر تكتب {الاسم} و{المبلغ} و{الطلب})</label>
     <textarea id="smsText" placeholder="اكتب رسالتك هنا"></textarea>
+    <div class="cnt" id="smsCnt"></div>
     <div id="prev"></div>
     <div class="sts" id="sts"></div>
     <div class="acts" style="margin-top:8px">
@@ -420,36 +423,60 @@ const savePhones=()=>localStorage.setItem(CKEY,JSON.stringify(phones));
 const SMSP=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()?Capacitor.Plugins.Sms:null;
 const TPL=[
  ["تم الانتهاء من الغسيل","مرحباً {الاسم}، تم الانتهاء من غسيل ملابسكم وهي جاهزة للاستلام. شكراً لكم."],
+ ["طلبك جاهز","مرحباً {الاسم}، تم تجهيز {الطلب}، بانتظاركم للاستلام. شكراً لكم."],
  ["تذكير بموعد الاستلام","مرحباً {الاسم}، نذكّركم بموعد استلام ملابسكم. بانتظاركم."],
- ["تذكير بدفع الدين","مرحباً {الاسم}، نذكّركم بأن المبلغ المستحق عليكم {المبلغ} شيكل. نرجو التسديد في أقرب وقت. شكراً لكم."]
+ ["تذكير بالدين","مرحباً {الاسم}، نذكّركم بأن المبلغ المستحق عليكم {المبلغ} شيكل. نرجو التسديد في أقرب وقت. شكراً لكم."]
 ];
 let sel=new Set();
 const balances=()=>{const b={};data.forEach(d=>b[d.name]=(b[d.name]||0)+d.amount);return b};
 const allNames=()=>[...new Set([...Object.keys(balances()),...Object.keys(phones),...orders.map(o=>o.name)])].sort((a,b)=>a.localeCompare(b,"ar"));
 const cleanPhone=p=>norm(p||"").replace(/[^\d+]/g,"");
 function selCount(){$("selCount").textContent=sel.size+" محدد"}
+const visNames=()=>{const q=norm($("sq").value.trim());return allNames().filter(n=>!q||n.includes(q)||norm(phones[n]||"").includes(q))};
 function renderSms(){
   const b=balances();
-  const names=allNames();
-  $("sList").innerHTML=names.length?names.map(n=>`<div class="srow"><input type="checkbox" data-sel="${esc(n)}" ${sel.has(n)?"checked":""}><div class="sn">${esc(n)}<small>${b[n]>0?"عليه "+fmt(b[n])+" ₪":"لا دين"}</small></div><input type="tel" data-ph="${esc(n)}" value="${esc(phones[n]||"")}" placeholder="رقم الهاتف">${CAN_PICK?`<button class="pk" data-pick="${esc(n)}" aria-label="من جهات الاتصال">📇</button>`:""}</div>`).join(""):'<div class="empty">ما في زبائن بعد. أضف زبون من الأسفل.</div>';
+  const names=visNames();
+  const rdy=new Set(orders.filter(o=>o.status==="ready").map(o=>o.name));
+  $("sList").innerHTML=names.length?names.map(n=>`<div class="srow"><input type="checkbox" data-sel="${esc(n)}" ${sel.has(n)?"checked":""}><div class="sn">${esc(n)}<small>${b[n]>0?"عليه "+fmt(b[n])+" ₪":"لا دين"}${rdy.has(n)?" · 🧺 طلب جاهز":""}</small></div><input type="tel" data-ph="${esc(n)}" value="${esc(phones[n]||"")}" placeholder="رقم الهاتف">${CAN_PICK?`<button class="pk" data-pick="${esc(n)}" aria-label="من جهات الاتصال">📇</button>`:""}</div>`).join(""):'<div class="empty">'+(allNames().length?"ما في نتائج.":"ما في زبائن بعد. أضف زبون من الأسفل.")+'</div>';
   $("chips").innerHTML=TPL.map((t,i)=>`<button data-t="${i}">${t[0]}</button>`).join("");
-  selCount();
+  selCount();updCnt();
 }
+$("sq").oninput=renderSms;
 $("smsBtn").onclick=()=>{$("prev").innerHTML="";$("sts").innerHTML="";renderSms();$("smsModal").classList.add("show")};
 $("smsClose").onclick=()=>$("smsModal").classList.remove("show");
-$("sList").onchange=e=>{const c=e.target.closest("[data-sel]");if(c){c.checked?sel.add(c.dataset.sel):sel.delete(c.dataset.sel);selCount()}};
+$("sList").onchange=e=>{const c=e.target.closest("[data-sel]");if(c){c.checked?sel.add(c.dataset.sel):sel.delete(c.dataset.sel);selCount();updCnt()}};
 $("sList").oninput=e=>{const p=e.target.closest("[data-ph]");if(p){phones[p.dataset.ph]=p.value;savePhones()}};
-$("selAll").onclick=()=>{allNames().forEach(n=>sel.add(n));renderSms()};
+$("selAll").onclick=()=>{visNames().forEach(n=>sel.add(n));renderSms()};
 $("selNone").onclick=()=>{sel.clear();renderSms()};
-$("chips").onclick=e=>{const t=e.target.closest("[data-t]");if(t){$("smsText").value=TPL[+t.dataset.t][1]}};
+$("selDebt").onclick=()=>{const b=balances();sel=new Set(Object.keys(b).filter(n=>b[n]>0));renderSms()};
+$("selReady").onclick=()=>{sel=new Set(orders.filter(o=>o.status==="ready").map(o=>o.name));renderSms()};
+$("chips").onclick=e=>{const t=e.target.closest("[data-t]");if(t){$("smsText").value=TPL[+t.dataset.t][1];updCnt()}};
+$("smsText").oninput=updCnt;
 $("nAdd").onclick=()=>{
   const n=$("nName").value.trim(),p=$("nPhone").value.trim();
   if(!n){alert("اكتب اسم الزبون");return}
   phones[n]=p;savePhones();sel.add(n);$("nName").value="";$("nPhone").value="";renderSms();
 };
+function orderPhrase(n){
+  const mine=orders.filter(o=>o.name===n&&o.status!=="done");
+  const ready=mine.filter(o=>o.status==="ready");
+  const L=(ready.length?ready:mine).map(o=>o.no).sort((x,y)=>x-y);
+  if(!L.length)return "طلبكم";
+  return L.length===1?"طلبكم رقم "+L[0]:"طلباتكم أرقام "+L.join(" و");
+}
 function msgFor(n){
   const bal=balances()[n]||0;
-  return $("smsText").value.replace(/\{الاسم\}/g,n).replace(/\{المبلغ\}/g,fmt(Math.max(0,bal)));
+  return $("smsText").value.replace(/\{الاسم\}/g,n).replace(/\{المبلغ\}/g,fmt(Math.max(0,bal))).replace(/\{الطلب\}/g,orderPhrase(n)).replace(/ {2,}/g," ");
+}
+function segInfo(t){
+  const ucs=/[^\x00-\x7F]/.test(t),len=t.length;
+  return {len,parts:len===0?0:(len<=(ucs?70:160)?1:Math.ceil(len/(ucs?67:153)))};
+}
+function updCnt(){
+  const t=targets(),texts=t.length?t.map(msgFor):[$("smsText").value];
+  let maxLen=0,parts=0;
+  texts.forEach(x=>{const i=segInfo(x);maxLen=Math.max(maxLen,i.len);parts+=i.parts});
+  $("smsCnt").textContent=maxLen?("≈ "+maxLen+" حرف · "+parts+" رسالة"+(t.length>1?" بالمجموع (تُحسب من رصيد شريحتك)":"")):"";
 }
 function targets(){return [...sel].filter(n=>allNames().includes(n))}
 $("smsPrev").onclick=()=>{
@@ -459,6 +486,7 @@ $("smsPrev").onclick=()=>{
   $("prev").innerHTML='<div class="prev">'+t.map(n=>`<div><b>${esc(n)} — ${esc(cleanPhone(phones[n])||"بدون رقم ⚠️")}</b>${esc(msgFor(n))}</div>`).join("")+'</div>';
 };
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const WHY={1:"فشل الإرسال",2:"وضع الطيران أو الشبكة مغلقة",3:"خطأ في الرسالة",4:"لا توجد خدمة شبكة","-1":"لم يصل تأكيد الإرسال"};
 let sending=false;
 $("smsSend").onclick=async()=>{
   if(sending)return;
@@ -477,7 +505,8 @@ $("smsSend").onclick=async()=>{
     try{
       if(SMSP){
         const r=await SMSP.send({phone:ph,message:msg});
-        if(r.ok){ok++;set(i,n,"✅ تم الإرسال —")}else set(i,n,"❌ فشل الإرسال —");
+        if(r.ok){ok++;set(i,n,"✅ تم الإرسال —")}
+        else set(i,n,(r.code===-1?"⚠️ ":"❌ ")+(WHY[r.code]||"فشل الإرسال")+" —");
       }else{
         location.href="sms:"+ph+"?body="+encodeURIComponent(msg);
         ok++;set(i,n,"↗️ فُتح تطبيق الرسائل —");
@@ -486,7 +515,7 @@ $("smsSend").onclick=async()=>{
     }catch(e){set(i,n,"❌ "+(e&&e.message==="permission"?"لم تُمنح صلاحية SMS":"فشل")+" —")}
     await sleep(400);
   }
-  $("sts").insertAdjacentHTML("beforeend",`<div><b>تم: ${ok} من ${t.length}</b></div>`);
+  $("sts").insertAdjacentHTML("beforeend",`<div><b>تم إرسال ${ok} من ${t.length}${ok<t.length?" · لم يُرسل "+(t.length-ok):""}</b></div>`);
   sending=false;$("smsSend").disabled=false;
 };
 
