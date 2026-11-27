@@ -160,6 +160,11 @@ jobs:
           JAVA
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.SEND_SMS" />\n    <uses-feature android:name="android.hardware.telephony" android:required="false" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
           grep -n "SEND_SMS" android/app/src/main/AndroidManifest.xml
+      - name: Use fixed signing key and unique version
+        run: |
+          mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          grep -n "versionCode" android/app/build.gradle
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug
