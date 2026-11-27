@@ -85,6 +85,21 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
 .sts div{padding:4px 0;font-size:14px}
 .selrow{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--m);margin-top:6px}
 .selrow button{background:none;border:0;color:var(--g);font-size:14px}
+.sheet input[type=date]{width:100%;padding:12px;font-size:16px;border:1px solid #cfd6d3;border-radius:12px;margin:4px 0 10px;font-family:inherit;background:#fff}
+.op{padding:10px 0;border-bottom:1px solid var(--line)}
+.op .r1{display:flex;justify-content:space-between;font-weight:700;font-size:15px}
+.op .r1 span:last-child{font-weight:400;color:var(--m);font-size:13px}
+.op .note{font-size:13px;background:var(--bg);border-radius:8px;padding:6px 8px;margin-top:6px}
+.op .r2{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--m);margin-top:6px}
+.op .r2 button{background:none;border:0;color:var(--g);font-size:13px;padding:4px 8px}
+.op .r2 button[data-pdel]{color:var(--r)}
+.flt{margin:6px 0 4px}
+.flt .seg{margin-bottom:8px}.flt .seg button{padding:8px;font-size:14px}
+.dates{display:flex;gap:8px;align-items:flex-end}
+.dates label{flex:1;font-size:12px;color:var(--m)}
+.sheet .dates input[type=date]{padding:8px;font-size:14px;margin:2px 0 0;border-radius:10px}
+.dates button{padding:9px 12px;border:0;border-radius:10px;background:#e6eae8;font-size:13px}
+.cnt{font-size:12px;color:var(--m);margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -144,8 +159,14 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
         <div class="stat"><b id="pRem">0</b><span>المتبقي</span></div>
       </div>
       <label>سجل العمليات</label>
+      <div class="flt">
+        <div class="seg" id="flType"><button data-ft="all" class="act">الكل</button><button data-ft="debt">ديون</button><button data-ft="pay">تسديدات</button></div>
+        <div class="dates"><label>من<input type="date" id="flFrom"></label><label>إلى<input type="date" id="flTo"></label><button id="flClr">مسح</button></div>
+      </div>
+      <div class="cnt" id="pCnt"></div>
       <div id="pLog"></div>
-      <div class="acts" style="margin-top:14px"><button class="no" id="pEdit">✏️ تعديل</button><button class="no" id="pDel" style="color:var(--r)">🗑 حذف الزبون</button></div>
+      <div class="acts" style="margin-top:14px"><button class="ok" id="pAdd" style="background:var(--g2)">＋ دين / تسديد</button></div>
+      <div class="acts" style="margin-top:8px"><button class="no" id="pEdit">✏️ تعديل</button><button class="no" id="pDel" style="color:var(--r)">🗑 حذف الزبون</button></div>
       <div class="acts" style="margin-top:8px"><button class="ok" id="pClose">إغلاق</button></div>
     </div>
     <div id="pForm" hidden>
@@ -160,17 +181,22 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
 </div>
 
 <div class="modal" id="modal">
-  <div class="sheet">
-    <h3>تأكيد التسجيل</h3>
+  <div class="sheet tall">
+    <h3 id="opTitle">تأكيد التسجيل</h3>
     <div class="heard" id="heard"></div>
     <div class="seg">
       <button id="bDebt" class="act">دين جديد</button>
       <button id="bPay">تسديد</button>
     </div>
     <label>الاسم</label>
-    <input type="text" id="fName">
+    <input type="text" id="fName" list="custNames" autocomplete="off">
+    <datalist id="custNames"></datalist>
     <label>المبلغ (₪)</label>
     <input type="number" id="fAmt" inputmode="decimal">
+    <label>التاريخ</label>
+    <input type="date" id="fDate">
+    <label>ملاحظة (اختياري)</label>
+    <input type="text" id="fNote" placeholder="مثلاً: بنطلون وقميص">
     <div class="acts">
       <button class="no" id="cancel">إلغاء</button>
       <button class="ok" id="save">حفظ</button>
@@ -235,18 +261,53 @@ function parse(text){
 function setMode(m){mode=m;$("bDebt").classList.toggle("act",m==="debt");$("bPay").classList.toggle("act",m==="pay")}
 $("bDebt").onclick=()=>setMode("debt");$("bPay").onclick=()=>setMode("pay");
 
+let editId=null;
+const p2=n=>String(n).padStart(2,"0");
+const dayStr=iso=>{const d=new Date(iso);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())};
+const todayStr=()=>dayStr(new Date().toISOString());
+function dateToIso(day,orig){
+  if(orig&&dayStr(orig)===day)return orig;
+  const n=new Date(),[y,m,d]=day.split("-").map(Number);
+  return new Date(y,m-1,d,n.getHours(),n.getMinutes(),n.getSeconds()).toISOString();
+}
 function showForm(heard,p){
+  editId=null;
+  $("opTitle").textContent=heard?"تأكيد التسجيل":"تسجيل عملية";
   $("heard").textContent=heard?("سمعت: «"+heard+"»"):"";
   $("fName").value=p.name||"";$("fAmt").value=p.amount||"";
+  $("fDate").value=todayStr();$("fNote").value="";
+  $("custNames").innerHTML=allNames().map(n=>`<option value="${esc(n)}">`).join("");
   setMode(p.pay?"pay":"debt");
   $("modal").classList.add("show");
 }
-$("cancel").onclick=()=>$("modal").classList.remove("show");
+function openOp(id){
+  const d=data.find(x=>String(x.id)===String(id));if(!d)return;
+  editId=d.id;
+  $("opTitle").textContent="تعديل العملية";$("heard").textContent="";
+  $("fName").value=d.name;$("fAmt").value=Math.abs(d.amount);
+  $("fDate").value=dayStr(d.date);$("fNote").value=d.note||"";
+  $("custNames").innerHTML=allNames().map(n=>`<option value="${esc(n)}">`).join("");
+  setMode(d.amount<0?"pay":"debt");
+  $("modal").classList.add("show");
+}
+$("cancel").onclick=()=>{editId=null;$("modal").classList.remove("show")};
 $("save").onclick=()=>{
-  const name=$("fName").value.trim(),amt=parseFloat($("fAmt").value);
+  const name=$("fName").value.trim().replace(/\s+/g," "),amt=parseFloat($("fAmt").value),note=$("fNote").value.trim();
+  const day=$("fDate").value||todayStr();
   if(!name||!(amt>0)){alert("لازم اسم ومبلغ صحيح");return}
-  data.push({id:Date.now(),name,amount:mode==="pay"?-amt:amt,date:new Date().toISOString()});
-  persist();$("modal").classList.remove("show");render();
+  const signed=mode==="pay"?-amt:amt;
+  if(editId!==null){
+    const d=data.find(x=>x.id===editId);
+    if(d){d.name=name;d.amount=signed;d.date=dateToIso(day,d.date);if(note)d.note=note;else delete d.note}
+  }else{
+    const o={id:Date.now(),name,amount:signed,date:dateToIso(day,null)};
+    if(note)o.note=note;
+    data.push(o);
+  }
+  editId=null;persist();$("modal").classList.remove("show");render();
+  if($("profModal").classList.contains("show")&&!$("pView").hidden){
+    if(curName&&(data.some(x=>x.name===curName)||(curName in phones)))profView();else $("profModal").classList.remove("show");
+  }
 };
 $("typed").onclick=e=>{e.preventDefault();showForm("",{})};
 
@@ -302,7 +363,8 @@ const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&q
 $("list").onclick=e=>{const r=e.target.closest("[data-n]");if(r)openProf(r.dataset.n)};
 $("q").oninput=render;
 $("exp").onclick=()=>{
-  let csv="\ufeffالاسم,المبلغ,النوع,التاريخ\n"+data.map(d=>[d.name,Math.abs(d.amount),d.amount>0?"دين":"تسديد",d.date.slice(0,10)].join(",")).join("\n");
+  const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  let csv="\ufeffالاسم,المبلغ,النوع,التاريخ,ملاحظة\n"+data.map(d=>[q(d.name),Math.abs(d.amount),d.amount>0?"دين":"تسديد",dayStr(d.date),q(d.note)].join(",")).join("\n");
   saveFile("debts.csv",csv,"text/csv").catch(()=>alert("تعذر حفظ الملف"));
 };
 
@@ -429,7 +491,7 @@ $("impFile").onchange=()=>{
       let o=JSON.parse(r.result);
       if(Array.isArray(o))o={debts:o,customers:{}};
       if(!o||!Array.isArray(o.debts))throw 0;
-      const debts=o.debts.filter(d=>d&&typeof d.name==="string"&&d.name.trim()&&typeof d.amount==="number"&&isFinite(d.amount)&&d.amount!==0&&d.id!=null&&typeof d.date==="string");
+      const debts=o.debts.filter(d=>d&&typeof d.name==="string"&&d.name.trim()&&typeof d.amount==="number"&&isFinite(d.amount)&&d.amount!==0&&d.id!=null&&typeof d.date==="string").map(d=>(d.note!==undefined&&typeof d.note!=="string")?Object.assign({},d,{note:String(d.note)}):d);
       const cust={};
       if(o.customers&&typeof o.customers==="object")Object.keys(o.customers).forEach(k=>{if(typeof o.customers[k]==="string")cust[k]=o.customers[k]});
       pending={debts,cust};
@@ -491,25 +553,39 @@ $("sList").addEventListener("click",async e=>{
 
 // ===== Phase 2: customer profile =====
 let curName=null,isNew=false;
+const pf={type:"all",from:"",to:""};
 function profView(){
-  const n=curName,ops=data.filter(d=>d.name===n).sort((a,b)=>a.date<b.date?1:-1);
-  const debt=ops.filter(d=>d.amount>0).reduce((x,d)=>x+d.amount,0),paid=ops.filter(d=>d.amount<0).reduce((x,d)=>x-d.amount,0);
+  const n=curName;
+  const all=data.filter(d=>d.name===n).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id);
+  const bal=new Map();let run=0;all.forEach(d=>{run+=d.amount;bal.set(d.id,run)});
+  const debt=all.filter(d=>d.amount>0).reduce((x,d)=>x+d.amount,0),paid=all.filter(d=>d.amount<0).reduce((x,d)=>x-d.amount,0);
+  const ops=all.filter(d=>(pf.type==="all"||(pf.type==="debt"?d.amount>0:d.amount<0))&&(!pf.from||dayStr(d.date)>=pf.from)&&(!pf.to||dayStr(d.date)<=pf.to)).reverse();
   $("pAv").textContent=n.trim().charAt(0);$("pName").textContent=n;
   $("pPhone").textContent=phones[n]||"لا يوجد رقم هاتف";
   $("pDebt").textContent=fmt(debt);$("pPaid").textContent=fmt(paid);$("pRem").textContent=fmt(debt-paid);
-  $("pLog").innerHTML=ops.length?ops.map(d=>`<div class="h"><span>${new Date(d.date).toLocaleDateString("ar")} · <span class="${d.amount>0?"plus":"minus"}">${d.amount>0?"دين":"تسديد"} ${fmt(Math.abs(d.amount))}</span></span><button data-pdel="${d.id}">حذف</button></div>`).join(""):'<div class="empty" style="padding:16px">لا توجد عمليات</div>';
+  document.querySelectorAll("#flType button").forEach(b=>b.classList.toggle("act",b.dataset.ft===pf.type));
+  $("flFrom").value=pf.from;$("flTo").value=pf.to;
+  $("pCnt").textContent=all.length?("عرض "+ops.length+" من "+all.length+" عملية"):"";
+  $("pLog").innerHTML=ops.length?ops.map(d=>`<div class="op"><div class="r1"><span class="${d.amount>0?"plus":"minus"}">${d.amount>0?"دين":"تسديد"} ${fmt(Math.abs(d.amount))} ₪</span><span>${new Date(d.date).toLocaleDateString("ar")}</span></div>${d.note?`<div class="note">${esc(d.note)}</div>`:""}<div class="r2"><span>الرصيد بعدها: <b>${fmt(bal.get(d.id))} ₪</b></span><span><button data-pedit="${d.id}">تعديل</button><button data-pdel="${d.id}">حذف</button></span></div></div>`).join(""):`<div class="empty" style="padding:16px">${all.length?"لا توجد عمليات بهذا الفلتر":"لا توجد عمليات"}</div>`;
   $("pView").hidden=false;$("pForm").hidden=true;
 }
-function openProf(n){curName=n;isNew=false;profView();$("profModal").classList.add("show")}
+function openProf(n){curName=n;isNew=false;pf.type="all";pf.from="";pf.to="";profView();$("profModal").classList.add("show")}
 function closeProf(){$("profModal").classList.remove("show");render();if(!$("smsModal").classList.contains("show"))return;renderSms()}
 $("pClose").onclick=closeProf;
 $("pLog").onclick=e=>{
+  const ed=e.target.closest("[data-pedit]");
+  if(ed){openOp(ed.dataset.pedit);return}
   const b=e.target.closest("[data-pdel]");
   if(!b||!confirm("حذف هالعملية؟"))return;
   data=data.filter(d=>String(d.id)!==b.dataset.pdel);
   if(!(curName in phones)){phones[curName]="";savePhones()}
   persist();profView();render();
 };
+$("flType").onclick=e=>{const b=e.target.closest("[data-ft]");if(b){pf.type=b.dataset.ft;profView()}};
+$("flFrom").onchange=()=>{pf.from=$("flFrom").value;profView()};
+$("flTo").onchange=()=>{pf.to=$("flTo").value;profView()};
+$("flClr").onclick=()=>{pf.type="all";pf.from="";pf.to="";profView()};
+$("pAdd").onclick=()=>showForm("",{name:curName});
 function formOpen(title,name,phone){
   $("pFormT").textContent=title;$("pfName").value=name;$("pfPhone").value=phone;
   $("pView").hidden=true;$("pForm").hidden=false;$("pfPick").hidden=!CAN_PICK;
