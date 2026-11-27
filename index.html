@@ -26,10 +26,10 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .stat span{font-size:12px;color:var(--m)}
 .tip{background:var(--gl);color:var(--g);border-radius:16px;padding:14px;margin-top:12px;font-size:14px;line-height:1.7}
 .tools{display:flex;gap:8px;margin-bottom:12px}
-.search{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 12px}
+.search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 12px}
 .search svg{width:20px;height:20px;color:var(--m)}
-.search input{flex:1;border:0;outline:0;padding:13px 0;font-size:15px;background:none;font-family:inherit}
-.ibtn{width:48px;border:1px solid var(--line);background:#fff;border-radius:14px;color:var(--g);display:flex;align-items:center;justify-content:center}
+.search input{flex:1;min-width:0;width:100%;border:0;outline:0;padding:13px 0;font-size:15px;background:none;font-family:inherit}
+.ibtn{width:48px;flex:none;border:1px solid var(--line);background:#fff;border-radius:14px;color:var(--g);display:flex;align-items:center;justify-content:center}
 .card{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px #0000000f}
 .row{display:flex;align-items:center;gap:12px}
 .av{width:42px;height:42px;border-radius:50%;background:var(--gl);color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex:none}
@@ -117,7 +117,8 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
 
 <section id="tab-cust" class="wrap" hidden>
   <div class="tools">
-    <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="بحث بالاسم"></label>
+    <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="بحث بالاسم أو الرقم"></label>
+    <button class="ibtn" id="addCust" aria-label="زبون جديد"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-3.6 3-6 7-6M18 9v6m-3-3h6"/></svg></button>
     <button class="ibtn" id="exp" aria-label="تصدير"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg></button>
   </div>
   <div id="list"></div>
@@ -132,6 +133,31 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
   <button id="typed"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>يدوي</button>
   <button id="smsBtn"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>رسائل</button>
 </nav>
+
+<div class="modal" id="profModal">
+  <div class="sheet tall">
+    <div id="pView">
+      <div class="row" style="margin-bottom:12px"><div class="av" id="pAv"></div><div class="info"><div class="name" id="pName"></div><div class="sub" id="pPhone" dir="ltr" style="text-align:right"></div></div></div>
+      <div class="stats" style="margin:0 0 12px">
+        <div class="stat"><b id="pDebt">0</b><span>إجمالي الديون</span></div>
+        <div class="stat"><b id="pPaid">0</b><span>التسديدات</span></div>
+        <div class="stat"><b id="pRem">0</b><span>المتبقي</span></div>
+      </div>
+      <label>سجل العمليات</label>
+      <div id="pLog"></div>
+      <div class="acts" style="margin-top:14px"><button class="no" id="pEdit">✏️ تعديل</button><button class="no" id="pDel" style="color:var(--r)">🗑 حذف الزبون</button></div>
+      <div class="acts" style="margin-top:8px"><button class="ok" id="pClose">إغلاق</button></div>
+    </div>
+    <div id="pForm" hidden>
+      <h3 id="pFormT">تعديل الزبون</h3>
+      <label>الاسم</label>
+      <input type="text" id="pfName">
+      <label>رقم الهاتف</label>
+      <div class="addc"><input type="tel" id="pfPhone" placeholder="اختياري" style="direction:ltr;text-align:left"><button class="pk" id="pfPick" hidden aria-label="من جهات الاتصال">📇</button></div>
+      <div class="acts" style="margin-top:6px"><button class="no" id="pfCancel">إلغاء</button><button class="ok" id="pfSave">حفظ</button></div>
+    </div>
+  </div>
+</div>
 
 <div class="modal" id="modal">
   <div class="sheet">
@@ -254,30 +280,26 @@ $("mic").onclick=()=>{
 };
 
 function render(){
-  const q=$("q").value.trim();
+  const q=norm($("q").value.trim());
   const by={};
   data.forEach(d=>{(by[d.name]=by[d.name]||[]).push(d)});
-  let names=Object.keys(by).filter(n=>!q||n.includes(q));
-  names.sort((a,b)=>sum(by[b])-sum(by[a]));
+  const everyone=[...new Set([...Object.keys(by),...Object.keys(phones)])];
+  const qd=q.replace(/\D/g,"");
+  let names=everyone.filter(n=>!q||n.includes(q)||(qd&&norm(phones[n]||"").replace(/\D/g,"").includes(qd)));
+  names.sort((a,b)=>sum(by[b]||[])-sum(by[a]||[])||a.localeCompare(b,"ar"));
   const all=data.reduce((s,d)=>s+d.amount,0);
   const dTot=data.filter(d=>d.amount>0).reduce((x,d)=>x+d.amount,0),pTot=data.filter(d=>d.amount<0).reduce((x,d)=>x-d.amount,0);
-  $("dRem").textContent=fmt(all);$("dDebt").textContent=fmt(dTot);$("dPaid").textContent=fmt(pTot);$("dCust").textContent=Object.keys(by).length;
+  $("dRem").textContent=fmt(all);$("dDebt").textContent=fmt(dTot);$("dPaid").textContent=fmt(pTot);$("dCust").textContent=everyone.length;
   $("tip").hidden=data.length>0;
-  if(!names.length){$("list").innerHTML='<div class="empty">ما في زبائن بعد.<br>اضغط المايك وسجّل أول دين.</div>';return}
+  if(!names.length){$("list").innerHTML=q?'<div class="empty">ما في نتائج للبحث.</div>':'<div class="empty">ما في زبائن بعد.<br>اضغط المايك وسجّل أول دين، أو أضف زبون من الزر فوق.</div>';return}
   $("list").innerHTML=names.map(n=>{
-    const s=sum(by[n]);
-    const hist=by[n].slice().reverse().map(d=>`<div class="h"><span>${new Date(d.date).toLocaleDateString("ar")} · <span class="${d.amount>0?"plus":"minus"}">${d.amount>0?"دين":"تسديد"} ${fmt(Math.abs(d.amount))}</span></span><button data-del="${d.id}">حذف</button></div>`).join("");
-    return `<div class="card"><div class="row" data-n="${esc(n)}"><div class="av">${esc(n.trim().charAt(0))}</div><div class="info"><div class="name">${esc(n)}</div><div class="sub">${by[n].length} عمليات</div></div><span class="amt ${s<=0?"zero":""}">${fmt(s)} ₪</span></div><div class="hist ${open[n]?"open":""}">${hist}</div></div>`;
+    const ops=by[n]||[],s=sum(ops),ph=phones[n]||"";
+    return `<div class="card"><div class="row" data-n="${esc(n)}"><div class="av">${esc(n.trim().charAt(0))}</div><div class="info"><div class="name">${esc(n)}</div><div class="sub">${ph?`<span dir="ltr">${esc(ph)}</span> · `:""}${ops.length} عمليات</div></div><span class="amt ${s<=0?"zero":""}">${fmt(s)} ₪</span></div></div>`;
   }).join("");
 }
 const sum=a=>a.reduce((s,d)=>s+d.amount,0);
 const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-$("list").onclick=e=>{
-  const del=e.target.closest("[data-del]");
-  if(del){if(confirm("حذف هالسجل؟")){data=data.filter(d=>d.id!=del.dataset.del);persist();render()}return}
-  const r=e.target.closest("[data-n]");
-  if(r){const n=r.dataset.n;open[n]=!open[n];render()}
-};
+$("list").onclick=e=>{const r=e.target.closest("[data-n]");if(r)openProf(r.dataset.n)};
 $("q").oninput=render;
 $("exp").onclick=()=>{
   let csv="\ufeffالاسم,المبلغ,النوع,التاريخ\n"+data.map(d=>[d.name,Math.abs(d.amount),d.amount>0?"دين":"تسديد",d.date.slice(0,10)].join(",")).join("\n");
@@ -466,6 +488,65 @@ $("sList").addEventListener("click",async e=>{
   if(!c)return;
   phones[b.dataset.pick]=cleanPhone(c.phone);savePhones();renderSms();
 });
+
+// ===== Phase 2: customer profile =====
+let curName=null,isNew=false;
+function profView(){
+  const n=curName,ops=data.filter(d=>d.name===n).sort((a,b)=>a.date<b.date?1:-1);
+  const debt=ops.filter(d=>d.amount>0).reduce((x,d)=>x+d.amount,0),paid=ops.filter(d=>d.amount<0).reduce((x,d)=>x-d.amount,0);
+  $("pAv").textContent=n.trim().charAt(0);$("pName").textContent=n;
+  $("pPhone").textContent=phones[n]||"لا يوجد رقم هاتف";
+  $("pDebt").textContent=fmt(debt);$("pPaid").textContent=fmt(paid);$("pRem").textContent=fmt(debt-paid);
+  $("pLog").innerHTML=ops.length?ops.map(d=>`<div class="h"><span>${new Date(d.date).toLocaleDateString("ar")} · <span class="${d.amount>0?"plus":"minus"}">${d.amount>0?"دين":"تسديد"} ${fmt(Math.abs(d.amount))}</span></span><button data-pdel="${d.id}">حذف</button></div>`).join(""):'<div class="empty" style="padding:16px">لا توجد عمليات</div>';
+  $("pView").hidden=false;$("pForm").hidden=true;
+}
+function openProf(n){curName=n;isNew=false;profView();$("profModal").classList.add("show")}
+function closeProf(){$("profModal").classList.remove("show");render();if(!$("smsModal").classList.contains("show"))return;renderSms()}
+$("pClose").onclick=closeProf;
+$("pLog").onclick=e=>{
+  const b=e.target.closest("[data-pdel]");
+  if(!b||!confirm("حذف هالعملية؟"))return;
+  data=data.filter(d=>String(d.id)!==b.dataset.pdel);
+  if(!(curName in phones)){phones[curName]="";savePhones()}
+  persist();profView();render();
+};
+function formOpen(title,name,phone){
+  $("pFormT").textContent=title;$("pfName").value=name;$("pfPhone").value=phone;
+  $("pView").hidden=true;$("pForm").hidden=false;$("pfPick").hidden=!CAN_PICK;
+}
+$("pEdit").onclick=()=>formOpen("تعديل الزبون",curName,phones[curName]||"");
+$("addCust").onclick=()=>{curName=null;isNew=true;formOpen("زبون جديد","","");$("profModal").classList.add("show")};
+$("pfCancel").onclick=()=>{if(isNew)$("profModal").classList.remove("show");else profView()};
+$("pfPick").onclick=async()=>{
+  const c=await pickContact();if(!c)return;
+  $("pfPhone").value=cleanPhone(c.phone);
+  if(!$("pfName").value.trim())$("pfName").value=c.name;
+};
+$("pfSave").onclick=()=>{
+  const name=$("pfName").value.trim().replace(/\s+/g," "),phone=cleanPhone($("pfPhone").value);
+  if(!name){alert("اكتب اسم الزبون");return}
+  const exists=n=>data.some(d=>d.name===n)||(n in phones);
+  if(isNew){
+    if(exists(name)){alert("هالزبون موجود من قبل");return}
+    phones[name]=phone;curName=name;isNew=false;
+  }else if(name!==curName){
+    if(exists(name)){alert("في زبون ثاني بنفس الاسم");return}
+    const old=curName;
+    try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones}))}catch(e){}
+    data.forEach(d=>{if(d.name===old)d.name=name});
+    delete phones[old];phones[name]=phone;
+    if(sel.has(old)){sel.delete(old);sel.add(name)}
+    curName=name;persist();
+  }else phones[name]=phone;
+  savePhones();render();profView();$("profModal").classList.add("show");
+};
+$("pDel").onclick=()=>{
+  const n=curName,ops=data.filter(d=>d.name===n);
+  if(!confirm("حذف الزبون «"+n+"» نهائياً مع كل عملياته ("+ops.length+" عملية، المتبقي "+fmt(sum(ops))+" ₪)؟")) return;
+  try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones}))}catch(e){}
+  data=data.filter(d=>d.name!==n);delete phones[n];sel.delete(n);
+  persist();savePhones();$("profModal").classList.remove("show");render();
+};
 render();
 </script>
 </body>
