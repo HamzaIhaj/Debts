@@ -70,7 +70,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
 .srow input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--g)}
 .srow .sn{flex:1;font-weight:700;font-size:15px}
 .srow .sn small{display:block;font-weight:400;color:var(--m);font-size:12px}
-.srow input[type=tel]{width:130px;padding:8px;border:1px solid #cfd6d3;border-radius:8px;font-size:14px;font-family:inherit;direction:ltr;text-align:left}
+.srow input[type=tel]{width:112px;padding:8px;border:1px solid #cfd6d3;border-radius:8px;font-size:14px;font-family:inherit;direction:ltr;text-align:left}
 .sheet.tall{max-height:92vh;overflow:auto}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
 .chips button{padding:8px 10px;border-radius:18px;border:1px solid var(--g);background:#fff;color:var(--g);font-size:13px}
@@ -81,6 +81,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
 .addc{display:flex;gap:6px;margin:8px 0}
 .addc input{flex:1;min-width:0;padding:10px;border:1px solid #cfd6d3;border-radius:10px;font-size:14px;font-family:inherit}
 .addc button{padding:10px 14px;border:0;border-radius:10px;background:var(--g);color:#fff}
+.pk{width:38px;height:38px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:17px;flex:none;padding:0}
 .sts div{padding:4px 0;font-size:14px}
 .selrow{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--m);margin-top:6px}
 .selrow button{background:none;border:0;color:var(--g);font-size:14px}
@@ -169,7 +170,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
     <h3>📩 إرسال رسائل SMS</h3>
     <div class="selrow"><span id="selCount">0 محدد</span><span><button id="selAll">تحديد الكل</button><button id="selNone">إلغاء التحديد</button></span></div>
     <div id="sList"></div>
-    <div class="addc"><input id="nName" placeholder="اسم زبون جديد"><input id="nPhone" type="tel" placeholder="الهاتف" style="direction:ltr"><button id="nAdd">+</button></div>
+    <div class="addc"><input id="nName" placeholder="اسم زبون جديد"><input id="nPhone" type="tel" placeholder="الهاتف" style="direction:ltr"><button id="nPick" class="pk" hidden aria-label="جهات الاتصال">📇</button><button id="nAdd">+</button></div>
     <label>رسائل جاهزة</label>
     <div class="chips" id="chips"></div>
     <label>نص الرسالة (بتقدر تكتب {الاسم} و{المبلغ})</label>
@@ -301,7 +302,7 @@ function selCount(){$("selCount").textContent=sel.size+" محدد"}
 function renderSms(){
   const b=balances();
   const names=allNames();
-  $("sList").innerHTML=names.length?names.map(n=>`<div class="srow"><input type="checkbox" data-sel="${esc(n)}" ${sel.has(n)?"checked":""}><div class="sn">${esc(n)}<small>${b[n]>0?"عليه "+fmt(b[n])+" ₪":"لا دين"}</small></div><input type="tel" data-ph="${esc(n)}" value="${esc(phones[n]||"")}" placeholder="رقم الهاتف"></div>`).join(""):'<div class="empty">ما في زبائن بعد. أضف زبون من الأسفل.</div>';
+  $("sList").innerHTML=names.length?names.map(n=>`<div class="srow"><input type="checkbox" data-sel="${esc(n)}" ${sel.has(n)?"checked":""}><div class="sn">${esc(n)}<small>${b[n]>0?"عليه "+fmt(b[n])+" ₪":"لا دين"}</small></div><input type="tel" data-ph="${esc(n)}" value="${esc(phones[n]||"")}" placeholder="رقم الهاتف">${CAN_PICK?`<button class="pk" data-pick="${esc(n)}" aria-label="من جهات الاتصال">📇</button>`:""}</div>`).join(""):'<div class="empty">ما في زبائن بعد. أضف زبون من الأسفل.</div>';
   $("chips").innerHTML=TPL.map((t,i)=>`<button data-t="${i}">${t[0]}</button>`).join("");
   selCount();
 }
@@ -436,6 +437,35 @@ function applyImport(replace){
 $("impReplace").onclick=()=>applyImport(true);
 $("impMerge").onclick=()=>applyImport(false);
 bkInfo();
+
+// ===== Contacts picker =====
+const IS_NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const CAN_PICK=(IS_NATIVE&&!!Capacitor.Plugins.Sms)||!!(navigator.contacts&&navigator.contacts.select);
+async function pickContact(){
+  try{
+    if(IS_NATIVE&&Capacitor.Plugins.Sms){
+      const r=await Capacitor.Plugins.Sms.pickContact();
+      return r&&r.phone?{name:r.name||"",phone:r.phone}:null;
+    }
+    const r=await navigator.contacts.select(["name","tel"],{multiple:false});
+    if(r&&r[0]&&r[0].tel&&r[0].tel[0])return{name:(r[0].name||[])[0]||"",phone:r[0].tel[0]};
+  }catch(e){}
+  return null;
+}
+$("nPick").hidden=!CAN_PICK;
+$("nPick").onclick=async()=>{
+  const c=await pickContact();
+  if(!c)return;
+  $("nPhone").value=cleanPhone(c.phone);
+  if(!$("nName").value.trim())$("nName").value=c.name;
+};
+$("sList").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-pick]");
+  if(!b)return;
+  const c=await pickContact();
+  if(!c)return;
+  phones[b.dataset.pick]=cleanPhone(c.phone);savePhones();renderSms();
+});
 render();
 </script>
 </body>
