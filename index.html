@@ -100,12 +100,22 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
 .sheet .dates input[type=date]{padding:8px;font-size:14px;margin:2px 0 0;border-radius:10px}
 .dates button{padding:9px 12px;border:0;border-radius:10px;background:#e6eae8;font-size:13px}
 .cnt{font-size:12px;color:var(--m);margin:6px 0 0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hbtn{background:#ffffff26;border:0;color:#fff;width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex:none}
+.badge{font-size:12px;font-weight:700;padding:3px 9px;border-radius:12px;white-space:nowrap}
+.b-wash{background:#fef3c7;color:#92400e}.b-ready{background:#dcfce7;color:#14532d}.b-done{background:#eceeed;color:#475467}
+.ofl{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+.ofl button{flex:none;padding:8px 14px;border-radius:18px;border:1px solid var(--line);background:#fff;font-size:14px}
+.ofl button.act{background:var(--g);color:#fff;border-color:var(--g)}
+.nx{width:100%;margin-top:10px;padding:10px;border:0;border-radius:10px;background:var(--g);color:#fff;font-size:14px}
+.chk{display:flex;align-items:center;gap:8px;margin:6px 0 12px;font-size:14px;color:var(--t)}
+.chk input{width:20px;height:20px;accent-color:var(--g);flex:none}
 </style>
 </head>
 <body>
 <div class="top">
-  <h1 id="ttl">لوحة التحكم</h1>
-  <p>دفتر الديون</p>
+  <div><h1 id="ttl">لوحة التحكم</h1><p>دفتر الديون</p></div>
+  <button id="smsBtn" class="hbtn" aria-label="رسائل SMS"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
 </div>
 
 <section id="tab-home" class="wrap">
@@ -139,14 +149,23 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
   <div id="list"></div>
 </section>
 
+<section id="tab-orders" class="wrap" hidden>
+  <div class="tools">
+    <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="oq" placeholder="بحث بالاسم أو رقم الطلب"></label>
+    <button class="ibtn" id="addOrd" aria-label="طلب جديد"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <div class="ofl" id="ofl"><button data-f="all" class="act">الكل</button><button data-f="wash">قيد الغسيل</button><button data-f="ready">جاهز</button><button data-f="done">تم التسليم</button></div>
+  <div id="olist"></div>
+</section>
+
 <div class="hint" id="hint"></div>
 
 <nav>
   <button id="nav-home" class="act"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>الرئيسية</button>
   <button id="nav-cust"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 1.8 4.5 4.5"/></svg>الزبائن</button>
   <button id="mic" aria-label="تسجيل صوتي"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <button id="nav-orders"><svg viewBox="0 0 24 24"><path d="M8 3L3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z"/></svg>الطلبات</button>
   <button id="typed"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>يدوي</button>
-  <button id="smsBtn"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>رسائل</button>
 </nav>
 
 <div class="modal" id="profModal">
@@ -158,6 +177,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
         <div class="stat"><b id="pPaid">0</b><span>التسديدات</span></div>
         <div class="stat"><b id="pRem">0</b><span>المتبقي</span></div>
       </div>
+      <div id="pOrd"></div>
       <label>سجل العمليات</label>
       <div class="flt">
         <div class="seg" id="flType"><button data-ft="all" class="act">الكل</button><button data-ft="debt">ديون</button><button data-ft="pay">تسديدات</button></div>
@@ -165,7 +185,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
       </div>
       <div class="cnt" id="pCnt"></div>
       <div id="pLog"></div>
-      <div class="acts" style="margin-top:14px"><button class="ok" id="pAdd" style="background:var(--g2)">＋ دين / تسديد</button></div>
+      <div class="acts" style="margin-top:14px"><button class="ok" id="pAdd" style="background:var(--g2)">＋ دين / تسديد</button><button class="ok" id="pAddOrd" style="background:var(--g2)">🧺 طلب جديد</button></div>
       <div class="acts" style="margin-top:8px"><button class="no" id="pEdit">✏️ تعديل</button><button class="no" id="pDel" style="color:var(--r)">🗑 حذف الزبون</button></div>
       <div class="acts" style="margin-top:8px"><button class="ok" id="pClose">إغلاق</button></div>
     </div>
@@ -177,6 +197,27 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
       <div class="addc"><input type="tel" id="pfPhone" placeholder="اختياري" style="direction:ltr;text-align:left"><button class="pk" id="pfPick" hidden aria-label="من جهات الاتصال">📇</button></div>
       <div class="acts" style="margin-top:6px"><button class="no" id="pfCancel">إلغاء</button><button class="ok" id="pfSave">حفظ</button></div>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="ordModal">
+  <div class="sheet tall">
+    <h3 id="ordTitle">طلب غسيل جديد</h3>
+    <label>الزبون</label>
+    <input type="text" id="oName" list="custNames" autocomplete="off">
+    <label>وصف الطلب</label>
+    <input type="text" id="oDesc" placeholder="مثلاً: 3 قمصان وبنطلون">
+    <label>القيمة (₪)</label>
+    <input type="number" id="oVal" inputmode="decimal">
+    <label>الحالة</label>
+    <div class="seg" id="oSt"><button data-s="wash" class="act">قيد الغسيل</button><button data-s="ready">جاهز</button><button data-s="done">تم التسليم</button></div>
+    <label>تاريخ الاستلام</label>
+    <input type="date" id="oRecv">
+    <label>تاريخ التسليم</label>
+    <input type="date" id="oDeliv">
+    <label class="chk"><input type="checkbox" id="oLink" checked> إضافة قيمة الطلب كدين على حساب الزبون</label>
+    <div class="acts"><button class="no" id="oCancel">إلغاء</button><button class="ok" id="oSave">حفظ</button></div>
+    <div class="acts" style="margin-top:8px"><button class="no" id="oDel" style="color:var(--r)" hidden>🗑 حذف الطلب</button></div>
   </div>
 </div>
 
@@ -240,6 +281,8 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
 <script>
 const KEY="debts_v1";
 let data=[];try{data=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){}
+let orders=[];try{orders=JSON.parse(localStorage.getItem("orders_v1")||"[]")}catch(e){}
+const saveOrders=()=>localStorage.setItem("orders_v1",JSON.stringify(orders));
 let mode="debt", open={};
 const $=id=>document.getElementById(id);
 const persist=()=>localStorage.setItem(KEY,JSON.stringify(data));
@@ -282,6 +325,7 @@ function showForm(heard,p){
 }
 function openOp(id){
   const d=data.find(x=>String(x.id)===String(id));if(!d)return;
+  if(d.orderId){openOrd(d.orderId);return}
   editId=d.id;
   $("opTitle").textContent="تعديل العملية";$("heard").textContent="";
   $("fName").value=d.name;$("fAmt").value=Math.abs(d.amount);
@@ -344,7 +388,7 @@ function render(){
   const q=norm($("q").value.trim());
   const by={};
   data.forEach(d=>{(by[d.name]=by[d.name]||[]).push(d)});
-  const everyone=[...new Set([...Object.keys(by),...Object.keys(phones)])];
+  const everyone=[...new Set([...Object.keys(by),...Object.keys(phones),...orders.map(o=>o.name)])];
   const qd=q.replace(/\D/g,"");
   let names=everyone.filter(n=>!q||n.includes(q)||(qd&&norm(phones[n]||"").replace(/\D/g,"").includes(qd)));
   names.sort((a,b)=>sum(by[b]||[])-sum(by[a]||[])||a.localeCompare(b,"ar"));
@@ -352,6 +396,7 @@ function render(){
   const dTot=data.filter(d=>d.amount>0).reduce((x,d)=>x+d.amount,0),pTot=data.filter(d=>d.amount<0).reduce((x,d)=>x-d.amount,0);
   $("dRem").textContent=fmt(all);$("dDebt").textContent=fmt(dTot);$("dPaid").textContent=fmt(pTot);$("dCust").textContent=everyone.length;
   $("tip").hidden=data.length>0;
+  renderOrders();
   if(!names.length){$("list").innerHTML=q?'<div class="empty">ما في نتائج للبحث.</div>':'<div class="empty">ما في زبائن بعد.<br>اضغط المايك وسجّل أول دين، أو أضف زبون من الزر فوق.</div>';return}
   $("list").innerHTML=names.map(n=>{
     const ops=by[n]||[],s=sum(ops),ph=phones[n]||"";
@@ -380,7 +425,7 @@ const TPL=[
 ];
 let sel=new Set();
 const balances=()=>{const b={};data.forEach(d=>b[d.name]=(b[d.name]||0)+d.amount);return b};
-const allNames=()=>[...new Set([...Object.keys(balances()),...Object.keys(phones)])].sort((a,b)=>a.localeCompare(b,"ar"));
+const allNames=()=>[...new Set([...Object.keys(balances()),...Object.keys(phones),...orders.map(o=>o.name)])].sort((a,b)=>a.localeCompare(b,"ar"));
 const cleanPhone=p=>norm(p||"").replace(/[^\d+]/g,"");
 function selCount(){$("selCount").textContent=sel.size+" محدد"}
 function renderSms(){
@@ -447,12 +492,13 @@ $("smsSend").onclick=async()=>{
 
 // ===== Tabs & hint =====
 function showTab(t){
-  ["home","cust"].forEach(x=>{$("tab-"+x).hidden=x!==t;$("nav-"+x).classList.toggle("act",x===t)});
-  $("ttl").textContent=t==="home"?"لوحة التحكم":"الزبائن";
+  ["home","cust","orders"].forEach(x=>{$("tab-"+x).hidden=x!==t;$("nav-"+x).classList.toggle("act",x===t)});
+  $("ttl").textContent={home:"لوحة التحكم",cust:"الزبائن",orders:"طلبات الغسيل"}[t];
   window.scrollTo(0,0);
 }
 $("nav-home").onclick=()=>showTab("home");
 $("nav-cust").onclick=()=>showTab("cust");
+$("nav-orders").onclick=()=>showTab("orders");
 let hintT;
 new MutationObserver(()=>{clearTimeout(hintT);const t=$("hint").textContent;if(t&&t!=="عم أسمعك…")hintT=setTimeout(()=>{$("hint").textContent=""},4000)}).observe($("hint"),{childList:true,characterData:true,subtree:true});
 
@@ -475,7 +521,7 @@ function bkInfo(){
 }
 $("bkSave").onclick=async()=>{
   const day=new Date().toISOString().slice(0,10);
-  const obj={app:"debts",version:1,exportedAt:new Date().toISOString(),debts:data,customers:phones};
+  const obj={app:"debts",version:1,exportedAt:new Date().toISOString(),debts:data,customers:phones,orders:orders};
   try{
     await saveFile("debts-backup-"+day+".json",JSON.stringify(obj),"application/json");
     localStorage.setItem("last_backup",new Date().toISOString());bkInfo();
@@ -494,8 +540,9 @@ $("impFile").onchange=()=>{
       const debts=o.debts.filter(d=>d&&typeof d.name==="string"&&d.name.trim()&&typeof d.amount==="number"&&isFinite(d.amount)&&d.amount!==0&&d.id!=null&&typeof d.date==="string").map(d=>(d.note!==undefined&&typeof d.note!=="string")?Object.assign({},d,{note:String(d.note)}):d);
       const cust={};
       if(o.customers&&typeof o.customers==="object")Object.keys(o.customers).forEach(k=>{if(typeof o.customers[k]==="string")cust[k]=o.customers[k]});
-      pending={debts,cust};
-      $("impInfo").textContent="الملف فيه "+debts.length+" عملية و"+Object.keys(cust).length+" رقم هاتف. عندك حالياً "+data.length+" عملية.";
+      const ords=Array.isArray(o.orders)?o.orders.filter(x=>x&&x.id!=null&&typeof x.no==="number"&&typeof x.name==="string"&&x.name.trim()&&["wash","ready","done"].includes(x.status)&&typeof x.value==="number"&&isFinite(x.value)&&x.value>=0&&typeof x.recv==="string"):[];
+      pending={debts,cust,orders:ords};
+      $("impInfo").textContent="الملف فيه "+debts.length+" عملية و"+Object.keys(cust).length+" رقم هاتف و"+ords.length+" طلب. عندك حالياً "+data.length+" عملية.";
       $("impModal").classList.add("show");
     }catch(e){alert("الملف مش نسخة احتياطية صالحة")}
   };
@@ -505,17 +552,19 @@ $("impFile").onchange=()=>{
 $("impCancel").onclick=()=>{pending=null;$("impModal").classList.remove("show")};
 function applyImport(replace){
   if(!pending)return;
-  try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones}))}catch(e){}
+  try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones,orders:orders}))}catch(e){}
   if(replace){
     const seen=new Set();
     data=pending.debts.filter(d=>!seen.has(d.id)&&seen.add(d.id));
     phones=Object.assign({},pending.cust);
+    const so=new Set();orders=pending.orders.filter(x=>!so.has(x.id)&&so.add(x.id));
   }else{
     const ids=new Set(data.map(d=>d.id));
     pending.debts.forEach(d=>{if(!ids.has(d.id)){ids.add(d.id);data.push(d)}});
     Object.keys(pending.cust).forEach(k=>{if(!phones[k])phones[k]=pending.cust[k]});
+    const oi=new Set(orders.map(x=>x.id));pending.orders.forEach(x=>{if(!oi.has(x.id)){oi.add(x.id);orders.push(x)}});
   }
-  persist();savePhones();pending=null;
+  persist();savePhones();saveOrders();pending=null;
   $("impModal").classList.remove("show");render();alert("تم الاستيراد");
 }
 $("impReplace").onclick=()=>applyImport(true);
@@ -565,8 +614,10 @@ function profView(){
   $("pDebt").textContent=fmt(debt);$("pPaid").textContent=fmt(paid);$("pRem").textContent=fmt(debt-paid);
   document.querySelectorAll("#flType button").forEach(b=>b.classList.toggle("act",b.dataset.ft===pf.type));
   $("flFrom").value=pf.from;$("flTo").value=pf.to;
+  const mo=orders.filter(o=>o.name===n).sort((a,b)=>b.no-a.no);
+  $("pOrd").innerHTML=mo.length?'<label>طلبات الغسيل</label>'+mo.map(o=>`<div class="h" data-oopen="${o.id}" style="cursor:pointer"><span>#${o.no} <span class="badge b-${o.status}">${ST[o.status]}</span></span><span>${fmt(o.value)} ₪</span></div>`).join(""):"";
   $("pCnt").textContent=all.length?("عرض "+ops.length+" من "+all.length+" عملية"):"";
-  $("pLog").innerHTML=ops.length?ops.map(d=>`<div class="op"><div class="r1"><span class="${d.amount>0?"plus":"minus"}">${d.amount>0?"دين":"تسديد"} ${fmt(Math.abs(d.amount))} ₪</span><span>${new Date(d.date).toLocaleDateString("ar")}</span></div>${d.note?`<div class="note">${esc(d.note)}</div>`:""}<div class="r2"><span>الرصيد بعدها: <b>${fmt(bal.get(d.id))} ₪</b></span><span><button data-pedit="${d.id}">تعديل</button><button data-pdel="${d.id}">حذف</button></span></div></div>`).join(""):`<div class="empty" style="padding:16px">${all.length?"لا توجد عمليات بهذا الفلتر":"لا توجد عمليات"}</div>`;
+  $("pLog").innerHTML=ops.length?ops.map(d=>`<div class="op"><div class="r1"><span class="${d.amount>0?"plus":"minus"}">${d.amount>0?"دين":"تسديد"} ${fmt(Math.abs(d.amount))} ₪</span><span>${new Date(d.date).toLocaleDateString("ar")}</span></div>${d.note?`<div class="note">${esc(d.note)}</div>`:""}<div class="r2"><span>الرصيد بعدها: <b>${fmt(bal.get(d.id))} ₪</b></span><span>${d.orderId?`<button data-oopen="${d.orderId}">🧺 فتح الطلب</button>`:`<button data-pedit="${d.id}">تعديل</button><button data-pdel="${d.id}">حذف</button>`}</span></div></div>`).join(""):`<div class="empty" style="padding:16px">${all.length?"لا توجد عمليات بهذا الفلتر":"لا توجد عمليات"}</div>`;
   $("pView").hidden=false;$("pForm").hidden=true;
 }
 function openProf(n){curName=n;isNew=false;pf.type="all";pf.from="";pf.to="";profView();$("profModal").classList.add("show")}
@@ -608,8 +659,9 @@ $("pfSave").onclick=()=>{
   }else if(name!==curName){
     if(exists(name)){alert("في زبون ثاني بنفس الاسم");return}
     const old=curName;
-    try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones}))}catch(e){}
+    try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones,orders:orders}))}catch(e){}
     data.forEach(d=>{if(d.name===old)d.name=name});
+    orders.forEach(o=>{if(o.name===old)o.name=name});saveOrders();
     delete phones[old];phones[name]=phone;
     if(sel.has(old)){sel.delete(old);sel.add(name)}
     curName=name;persist();
@@ -618,10 +670,96 @@ $("pfSave").onclick=()=>{
 };
 $("pDel").onclick=()=>{
   const n=curName,ops=data.filter(d=>d.name===n);
-  if(!confirm("حذف الزبون «"+n+"» نهائياً مع كل عملياته ("+ops.length+" عملية، المتبقي "+fmt(sum(ops))+" ₪)؟")) return;
-  try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones}))}catch(e){}
-  data=data.filter(d=>d.name!==n);delete phones[n];sel.delete(n);
+  if(!confirm("حذف الزبون «"+n+"» نهائياً مع كل عملياته ("+ops.length+" عملية، المتبقي "+fmt(sum(ops))+" ₪"+(orders.filter(o=>o.name===n).length?"، "+orders.filter(o=>o.name===n).length+" طلب":"")+")؟")) return;
+  try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones,orders:orders}))}catch(e){}
+  data=data.filter(d=>d.name!==n);orders=orders.filter(o=>o.name!==n);saveOrders();delete phones[n];sel.delete(n);
   persist();savePhones();$("profModal").classList.remove("show");render();
+};
+
+// ===== Phase 4: laundry orders =====
+const ST={wash:"قيد الغسيل",ready:"جاهز",done:"تم التسليم"};
+let ofilter="all",oEdit=null,oStatus="wash";
+const nextNo=()=>orders.reduce((m,o)=>Math.max(m,o.no||0),0)+1;
+const fmtD=str=>str?new Date(str+"T12:00:00").toLocaleDateString("ar"):"";
+function newId(list){let i=Date.now();while(list.some(x=>x.id===i))i++;return i}
+function renderOrders(){
+  const q=norm($("oq").value.trim()).replace(/^#/,"");
+  let list=orders.filter(o=>(ofilter==="all"||o.status===ofilter)&&(!q||o.name.includes(q)||String(o.no)===q||(o.desc||"").includes(q)));
+  list.sort((a,b)=>(a.status==="done")-(b.status==="done")||b.no-a.no);
+  if(!list.length){$("olist").innerHTML='<div class="empty">'+(orders.length?"ما في طلبات مطابقة.":"ما في طلبات بعد.<br>اضغط + لإضافة أول طلب غسيل.")+'</div>';return}
+  $("olist").innerHTML=list.map(o=>`<div class="card" data-o="${o.id}"><div class="row"><div class="info"><div class="name">#${o.no} · ${esc(o.name)}</div><div class="sub">${esc(o.desc||"بدون وصف")}</div></div><span class="badge b-${o.status}">${ST[o.status]}</span></div><div class="row" style="margin-top:8px;justify-content:space-between"><span class="sub">استلام ${fmtD(o.recv)}${o.deliv?" · تسليم "+fmtD(o.deliv):""}</span><b style="color:var(--g)">${fmt(o.value)} ₪</b></div>${o.status!=="done"?`<button class="nx" data-adv="${o.id}">${o.status==="wash"?"✔ تحديد جاهز":"📦 تم التسليم"}</button>`:""}</div>`).join("");
+}
+$("oq").oninput=renderOrders;
+$("ofl").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;ofilter=b.dataset.f;document.querySelectorAll("#ofl button").forEach(x=>x.classList.toggle("act",x===b));renderOrders()};
+function afterOrder(){
+  persist();saveOrders();render();
+  if($("profModal").classList.contains("show")&&!$("pView").hidden){
+    if(curName&&(data.some(x=>x.name===curName)||orders.some(x=>x.name===curName)||(curName in phones)))profView();else $("profModal").classList.remove("show");
+  }
+}
+$("olist").onclick=e=>{
+  const adv=e.target.closest("[data-adv]");
+  if(adv){
+    const o=orders.find(x=>String(x.id)===adv.dataset.adv);if(!o)return;
+    if(o.status==="wash")o.status="ready";
+    else if(o.status==="ready"){o.status="done";if(!o.deliv)o.deliv=todayStr()}
+    saveOrders();render();return;
+  }
+  const c=e.target.closest("[data-o]");if(c)openOrd(c.dataset.o);
+};
+function setOSt(st){
+  oStatus=st;document.querySelectorAll("#oSt button").forEach(b=>b.classList.toggle("act",b.dataset.s===st));
+  if(st==="done"&&!$("oDeliv").value)$("oDeliv").value=todayStr();
+}
+$("oSt").onclick=e=>{const b=e.target.closest("[data-s]");if(b)setOSt(b.dataset.s)};
+function openOrd(id,name){
+  oEdit=id?orders.find(x=>String(x.id)===String(id)):null;
+  if(id&&!oEdit)return;
+  $("custNames").innerHTML=allNames().map(n=>`<option value="${esc(n)}">`).join("");
+  $("ordTitle").textContent=oEdit?("طلب #"+oEdit.no):"طلب غسيل جديد";
+  $("oName").value=oEdit?oEdit.name:(name||"");
+  $("oDesc").value=oEdit?(oEdit.desc||""):"";
+  $("oVal").value=oEdit?oEdit.value:"";
+  $("oRecv").value=oEdit?oEdit.recv:todayStr();
+  $("oDeliv").value=oEdit?(oEdit.deliv||""):"";
+  setOSt(oEdit?oEdit.status:"wash");
+  $("oLink").checked=oEdit?!!(oEdit.opId&&data.some(x=>x.id===oEdit.opId)):true;
+  $("oDel").hidden=!oEdit;
+  $("ordModal").classList.add("show");
+}
+$("addOrd").onclick=()=>openOrd(null);
+$("pAddOrd").onclick=()=>openOrd(null,curName);
+$("oCancel").onclick=()=>$("ordModal").classList.remove("show");
+$("pView").addEventListener("click",e=>{const b=e.target.closest("[data-oopen]");if(b)openOrd(b.dataset.oopen)});
+$("oSave").onclick=()=>{
+  const name=$("oName").value.trim().replace(/\s+/g," "),desc=$("oDesc").value.trim();
+  const value=$("oVal").value===""?0:parseFloat($("oVal").value);
+  const recv=$("oRecv").value||todayStr(),deliv=$("oDeliv").value,link=$("oLink").checked;
+  if(!name){alert("اكتب اسم الزبون");return}
+  if(!(value>=0)){alert("القيمة غير صحيحة");return}
+  if(deliv&&deliv<recv){alert("تاريخ التسليم قبل تاريخ الاستلام");return}
+  if(link&&!(value>0)){alert("لإضافة الطلب لحساب الزبون لازم قيمة أكبر من صفر");return}
+  const o=oEdit||{id:newId(orders),no:nextNo()};
+  o.name=name;o.desc=desc;o.value=value;o.status=oStatus;o.recv=recv;o.deliv=deliv;
+  const note="طلب غسيل #"+o.no+(desc?" - "+desc:"");
+  let op=o.opId?data.find(x=>x.id===o.opId):null;
+  if(link){
+    if(op){op.name=name;op.amount=value;op.date=dateToIso(recv,op.date);op.note=note}
+    else{op={id:newId(data),name,amount:value,date:dateToIso(recv,null),note,orderId:o.id};data.push(op);o.opId=op.id}
+  }else{
+    if(op)data=data.filter(x=>x!==op);
+    delete o.opId;
+  }
+  if(!oEdit)orders.push(o);
+  oEdit=null;$("ordModal").classList.remove("show");afterOrder();
+};
+$("oDel").onclick=()=>{
+  if(!oEdit)return;
+  const linked=oEdit.opId&&data.some(x=>x.id===oEdit.opId);
+  if(!confirm("حذف الطلب #"+oEdit.no+"؟"+(linked?" وبينحذف كمان دينه من حساب الزبون.":"")))return;
+  data=data.filter(x=>x.orderId!==oEdit.id);
+  orders=orders.filter(x=>x.id!==oEdit.id);
+  oEdit=null;$("ordModal").classList.remove("show");afterOrder();
 };
 render();
 </script>
