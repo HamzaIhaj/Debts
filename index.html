@@ -140,6 +140,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
   </div>
   <div class="tip" id="tip">اضغط زر المايك بالأسفل واحكي مثلاً: «سجّل على أحمد خمسين شيكل»، أو استخدم زر «يدوي» للإضافة بالكتابة.</div>
   <div class="card" id="goReports" style="margin-top:12px;cursor:pointer"><div class="row"><div class="av">📊</div><div class="info"><div class="name">التقارير والإحصائيات</div><div class="sub">يومي، شهري، أكثر المدينين، تصدير PDF وExcel</div></div></div></div>
+  <div class="tip" id="bkWarn" hidden style="background:#fef3c7;color:#92400e;cursor:pointer;margin-top:12px"></div>
   <div class="card" style="margin-top:12px">
     <div class="name">النسخ الاحتياطي</div>
     <div class="sub" id="bkInfo">لم تُحفظ نسخة بعد</div>
@@ -147,6 +148,8 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
       <button class="ok" id="bkSave">⬇ حفظ نسخة</button>
       <button class="no" id="bkLoad">⬆ استيراد نسخة</button>
     </div>
+    <div class="acts" style="margin-top:8px"><button class="no" id="snapBtn">🕑 النسخ التلقائية</button></div>
+    <div class="sub" style="margin-top:10px;line-height:1.7">لنقل بياناتك لجهاز جديد: احفظ نسخة، ثبّت التطبيق هناك، ثم اضغط «استيراد نسخة» واختار الملف.</div>
     <input type="file" id="impFile" accept=".json,application/json" hidden>
   </div>
 </section>
@@ -276,6 +279,15 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
   </div>
 </div>
 
+<div class="modal" id="snapModal">
+  <div class="sheet tall">
+    <h3>🕑 النسخ التلقائية</h3>
+    <div class="heard">التطبيق بياخد نسخة تلقائية مرة باليوم عند فتحه (بيحتفظ بآخر 5 نسخ)، وبيحفظ نسخة أمان قبل أي حذف أو استيراد أو استرجاع.</div>
+    <div id="snapList"></div>
+    <div class="acts" style="margin-top:12px"><button class="no" id="snapClose">إغلاق</button></div>
+  </div>
+</div>
+
 <div class="modal" id="smsModal">
   <div class="sheet tall">
     <h3>📩 إرسال رسائل SMS</h3>
@@ -300,13 +312,20 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
 </div>
 
 <script>
+const CORRUPT=[];
+function loadJson(key,fb){
+  const raw=localStorage.getItem(key);if(raw==null)return fb;
+  try{const v=JSON.parse(raw);if(Array.isArray(fb)?Array.isArray(v):(v&&typeof v==="object"&&!Array.isArray(v)))return v;throw 0}
+  catch(e){try{localStorage.setItem(key+"_corrupt",raw)}catch(_){}CORRUPT.push(key);return fb}
+}
+function safeSet(key,val){try{localStorage.setItem(key,val);return true}catch(e){alert("تعذّر حفظ البيانات (قد تكون مساحة التخزين ممتلئة). اعمل نسخة احتياطية الآن من الصفحة الرئيسية.");return false}}
 const KEY="debts_v1";
-let data=[];try{data=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){}
-let orders=[];try{orders=JSON.parse(localStorage.getItem("orders_v1")||"[]")}catch(e){}
-const saveOrders=()=>localStorage.setItem("orders_v1",JSON.stringify(orders));
+let data=loadJson(KEY,[]);
+let orders=loadJson("orders_v1",[]);
+const saveOrders=()=>safeSet("orders_v1",JSON.stringify(orders));
 let mode="debt", open={};
 const $=id=>document.getElementById(id);
-const persist=()=>localStorage.setItem(KEY,JSON.stringify(data));
+const persist=()=>safeSet(KEY,JSON.stringify(data));
 const fmt=n=>(Math.round(n*100)/100).toLocaleString("en-US");
 
 function norm(s){
@@ -357,10 +376,12 @@ function openOp(id){
 }
 $("cancel").onclick=()=>{editId=null;$("modal").classList.remove("show")};
 $("save").onclick=()=>{
-  const name=$("fName").value.trim().replace(/\s+/g," "),amt=parseFloat($("fAmt").value),note=$("fNote").value.trim();
+  let name=$("fName").value.trim().replace(/\s+/g," ");const amt=parseFloat($("fAmt").value),note=$("fNote").value.trim();
   const day=$("fDate").value||todayStr();
   if(!name||!(amt>0)){alert("لازم اسم ومبلغ صحيح");return}
   const signed=mode==="pay"?-amt:amt;
+  name=resolveName(name);
+  if(editId===null&&data.some(d=>d.name===name&&d.amount===signed&&dayStr(d.date)===day&&Date.now()-d.id<600000)&&!confirm("في عملية مطابقة (نفس الزبون والمبلغ واليوم) انسجلت قبل قليل. تسجّلها مرة ثانية؟"))return;
   if(editId!==null){
     const d=data.find(x=>x.id===editId);
     if(d){d.name=name;d.amount=signed;d.date=dateToIso(day,d.date);if(note)d.note=note;else delete d.note}
@@ -418,6 +439,7 @@ function render(){
   $("dRem").textContent=fmt(all);$("dDebt").textContent=fmt(dTot);$("dPaid").textContent=fmt(pTot);$("dCust").textContent=everyone.length;
   $("tip").hidden=data.length>0;
   renderOrders();
+  bkInfo();
   if(!$("tab-reports").hidden)renderReport();
   if(!names.length){$("list").innerHTML=q?'<div class="empty">ما في نتائج للبحث.</div>':'<div class="empty">ما في زبائن بعد.<br>اضغط المايك وسجّل أول دين، أو أضف زبون من الزر فوق.</div>';return}
   $("list").innerHTML=names.map(n=>{
@@ -437,8 +459,8 @@ $("exp").onclick=()=>{
 
 // ===== SMS =====
 const CKEY="customers_v1";
-let phones={};try{phones=JSON.parse(localStorage.getItem(CKEY)||"{}")}catch(e){}
-const savePhones=()=>localStorage.setItem(CKEY,JSON.stringify(phones));
+let phones=loadJson(CKEY,{});
+const savePhones=()=>safeSet(CKEY,JSON.stringify(phones));
 const SMSP=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()?Capacitor.Plugins.Sms:null;
 const TPL=[
  ["تم الانتهاء من الغسيل","مرحباً {الاسم}، تم الانتهاء من غسيل ملابسكم وهي جاهزة للاستلام. شكراً لكم."],
@@ -474,6 +496,7 @@ $("smsText").oninput=updCnt;
 $("nAdd").onclick=()=>{
   const n=$("nName").value.trim(),p=$("nPhone").value.trim();
   if(!n){alert("اكتب اسم الزبون");return}
+  if(!allNames().includes(n)&&similarTo(n)&&!confirm("في زبون بإسم مشابه: «"+similarTo(n)+"». متأكد إنك بدك تضيف زبون جديد؟"))return;
   phones[n]=p;savePhones();sel.add(n);$("nName").value="";$("nPhone").value="";renderSms();
 };
 function orderPhrase(n){
@@ -567,13 +590,18 @@ async function saveFile(name,content,mime){
   a.download=name;a.click();
 }
 function bkInfo(){
-  let t="لم تُحفظ نسخة بعد";
-  try{const x=localStorage.getItem("last_backup");if(x)t="آخر نسخة: "+new Date(x).toLocaleString("ar")}catch(e){}
+  let t="لم تُحفظ نسخة بعد",days=null;
+  try{const x=localStorage.getItem("last_backup");if(x){t="آخر نسخة: "+new Date(x).toLocaleString("ar");days=Math.floor((Date.now()-new Date(x).getTime())/864e5)}}catch(e){}
   $("bkInfo").textContent=t;
+  const w=$("bkWarn");
+  if((data.length||orders.length)&&(days===null||days>=7)){
+    w.textContent=days===null?"⚠️ ما عملت نسخة احتياطية لبياناتك بعد. اضغط هنا لحفظ نسخة.":"⚠️ آخر نسخة احتياطية قبل "+days+" يوم. اضغط هنا لحفظ نسخة جديدة.";w.hidden=false;
+  }else w.hidden=true;
 }
+const cks=o=>crc32(enc8(JSON.stringify({debts:o.debts,customers:o.customers||{},orders:o.orders||[]}))).toString(16);
 $("bkSave").onclick=async()=>{
   const day=new Date().toISOString().slice(0,10);
-  const obj={app:"debts",version:1,exportedAt:new Date().toISOString(),debts:data,customers:phones,orders:orders};
+  const obj={app:"debts",version:2,exportedAt:new Date().toISOString(),debts:data,customers:phones,orders:orders};obj.checksum=cks(obj);
   try{
     await saveFile("debts-backup-"+day+".json",JSON.stringify(obj),"application/json");
     localStorage.setItem("last_backup",new Date().toISOString());bkInfo();
@@ -589,6 +617,7 @@ $("impFile").onchange=()=>{
       let o=JSON.parse(r.result);
       if(Array.isArray(o))o={debts:o,customers:{}};
       if(!o||!Array.isArray(o.debts))throw 0;
+      if(o.checksum&&o.checksum!==cks(o)&&!confirm("الملف يبدو معدّلاً أو تالفاً (فشل فحص السلامة). هل تريد المتابعة رغم ذلك؟"))return;
       const debts=o.debts.filter(d=>d&&typeof d.name==="string"&&d.name.trim()&&typeof d.amount==="number"&&isFinite(d.amount)&&d.amount!==0&&d.id!=null&&typeof d.date==="string").map(d=>(d.note!==undefined&&typeof d.note!=="string")?Object.assign({},d,{note:String(d.note)}):d);
       const cust={};
       if(o.customers&&typeof o.customers==="object")Object.keys(o.customers).forEach(k=>{if(typeof o.customers[k]==="string")cust[k]=o.customers[k]});
@@ -707,9 +736,11 @@ $("pfSave").onclick=()=>{
   const exists=n=>data.some(d=>d.name===n)||(n in phones);
   if(isNew){
     if(exists(name)){alert("هالزبون موجود من قبل");return}
+    if(similarTo(name)&&!confirm("في زبون بإسم مشابه: «"+similarTo(name)+"». متأكد إنك بدك تنشئ زبون جديد؟"))return;
     phones[name]=phone;curName=name;isNew=false;
   }else if(name!==curName){
     if(exists(name)){alert("في زبون ثاني بنفس الاسم");return}
+    if(similarTo(name,curName)&&!confirm("في زبون بإسم مشابه: «"+similarTo(name,curName)+"». متأكد من الاسم الجديد؟"))return;
     const old=curName;
     try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones,orders:orders}))}catch(e){}
     data.forEach(d=>{if(d.name===old)d.name=name});
@@ -784,11 +815,12 @@ $("pAddOrd").onclick=()=>openOrd(null,curName);
 $("oCancel").onclick=()=>$("ordModal").classList.remove("show");
 $("pView").addEventListener("click",e=>{const b=e.target.closest("[data-oopen]");if(b)openOrd(b.dataset.oopen)});
 $("oSave").onclick=()=>{
-  const name=$("oName").value.trim().replace(/\s+/g," "),desc=$("oDesc").value.trim();
+  let name=$("oName").value.trim().replace(/\s+/g," ");const desc=$("oDesc").value.trim();
   const value=$("oVal").value===""?0:parseFloat($("oVal").value);
   const recv=$("oRecv").value||todayStr(),deliv=$("oDeliv").value,link=$("oLink").checked;
   if(!name){alert("اكتب اسم الزبون");return}
   if(!(value>=0)){alert("القيمة غير صحيحة");return}
+  name=resolveName(name);
   if(deliv&&deliv<recv){alert("تاريخ التسليم قبل تاريخ الاستلام");return}
   if(link&&!(value>0)){alert("لإضافة الطلب لحساب الزبون لازم قيمة أكبر من صفر");return}
   const o=oEdit||{id:newId(orders),no:nextNo()};
@@ -1036,6 +1068,54 @@ async function exportRep(kind){
 }
 $("rPdf").onclick=()=>exportRep("pdf");
 $("rXls").onclick=()=>exportRep("xlsx");
+
+
+// ===== Phase 7: protection =====
+const nkey=t=>norm(String(t)).toLowerCase().replace(/[ً-ْـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/\s+/g,"");
+function similarTo(name,except){const k=nkey(name);return allNames().find(n=>n!==name&&n!==except&&nkey(n)===k)}
+function resolveName(name){
+  if(allNames().includes(name))return name;
+  const sim=similarTo(name);
+  if(!sim)return name;
+  return confirm("في زبون بإسم مشابه: «"+sim+"». هل تقصده؟\nموافق = استخدم «"+sim+"»\nإلغاء = احتفظ بـ «"+name+"» كزبون جديد")?sim:name;
+}
+const SNAPKEY="snaps_v1";
+function loadSnaps(){try{const a=JSON.parse(localStorage.getItem(SNAPKEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
+function autoSnap(){
+  if(!data.length&&!orders.length)return;
+  const sn=loadSnaps(),day=todayStr(),last=sn[sn.length-1];
+  const cur=JSON.stringify({d:data,c:phones,o:orders});
+  if(last&&(last.day===day||JSON.stringify({d:last.debts,c:last.customers,o:last.orders})===cur))return;
+  sn.push({at:new Date().toISOString(),day,debts:data,customers:phones,orders:orders});
+  while(sn.length>5)sn.shift();
+  for(;;){try{localStorage.setItem(SNAPKEY,JSON.stringify(sn));break}catch(e){if(sn.length<=1)break;sn.shift()}}
+}
+function renderSnaps(){
+  const sn=loadSnaps();let prev=null;
+  try{prev=JSON.parse(localStorage.getItem("debts_prev_backup"))}catch(e){}
+  const row=(label,x,id)=>`<div class="op"><div class="r1"><span>${label}</span><span>${(x.debts||[]).length} عملية</span></div><div class="r2"><span>${(x.orders||[]).length} طلب · ${Object.keys(x.customers||{}).length} رقم هاتف</span><span><button data-snap="${id}">استرجاع</button></span></div></div>`;
+  let h=sn.map((x,i)=>[i,x]).reverse().map(([i,x])=>row(new Date(x.at).toLocaleString("ar"),x,i)).join("");
+  if(prev&&Array.isArray(prev.debts))h+=row("نسخة أمان قبل آخر حذف/استيراد: "+new Date(prev.at).toLocaleString("ar"),prev,"prev");
+  $("snapList").innerHTML=h||'<div class="empty">لا توجد نسخ تلقائية بعد. بتنعمل أول نسخة عند فتح التطبيق وفيه بيانات.</div>';
+}
+$("snapBtn").onclick=()=>{renderSnaps();$("snapModal").classList.add("show")};
+$("snapClose").onclick=()=>$("snapModal").classList.remove("show");
+$("bkWarn").onclick=()=>$("bkSave").click();
+$("snapList").onclick=e=>{
+  const b=e.target.closest("[data-snap]");if(!b)return;
+  let src=null;
+  if(b.dataset.snap==="prev"){try{src=JSON.parse(localStorage.getItem("debts_prev_backup"))}catch(_){}}
+  else src=loadSnaps()[+b.dataset.snap];
+  if(!src||!Array.isArray(src.debts)){alert("هالنسخة غير صالحة");return}
+  if(!confirm("استرجاع هالنسخة ("+src.debts.length+" عملية)؟ بياناتك الحالية بتنحفظ كنسخة أمان قبل الاستبدال."))return;
+  try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones,orders:orders}))}catch(_){}
+  data=src.debts.slice();phones=Object.assign({},src.customers||{});orders=(src.orders||[]).slice();
+  persist();savePhones();saveOrders();sel.clear();
+  $("snapModal").classList.remove("show");render();alert("تم الاسترجاع");
+};
+autoSnap();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+if(CORRUPT.length)setTimeout(()=>alert("تعذّر قراءة جزء من البيانات المحفوظة. حفظنا نسخة منه تلقائياً. افتح «النسخ التلقائية» من الصفحة الرئيسية لاسترجاع آخر نسخة سليمة."),400);
 
 render();
 </script>
