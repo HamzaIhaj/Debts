@@ -120,6 +120,12 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
 .tbl th{background:var(--g);color:#fff;padding:8px 6px;text-align:right;font-weight:600;white-space:nowrap}
 .tbl td{padding:8px 6px;border-bottom:1px solid var(--line)}
 .tbl td.n{text-align:center;white-space:nowrap}
+.thumb{width:52px;height:52px;border-radius:10px;background:#e6eae8 center/cover no-repeat;flex:none}
+.phgrid{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.ph{width:72px;height:72px;border-radius:12px;background:#e6eae8 center/cover no-repeat;cursor:pointer;border:1px solid var(--line)}
+.cols{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.cc{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border-radius:16px;padding:5px 10px;font-size:13px}
+.cc i{width:16px;height:16px;border-radius:50%;border:1px solid #0002;display:inline-block}
 </style>
 </head>
 <body>
@@ -139,6 +145,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
     <div class="stat"><b id="dCust">0</b><span>عدد الزبائن</span></div>
   </div>
   <div class="tip" id="tip">اضغط زر المايك بالأسفل واحكي مثلاً: «سجّل على أحمد خمسين شيكل»، أو استخدم زر «يدوي» للإضافة بالكتابة.</div>
+  <div class="card" id="odCard" hidden style="margin-top:12px;cursor:pointer;background:#fff5f4;border:1px solid #f3c6c2"><div class="row"><div class="av" style="background:#fde2df;color:var(--r)">⏰</div><div class="info"><div class="name" id="odTitle"></div><div class="sub" id="odSub"></div></div></div></div>
   <div class="card" id="goReports" style="margin-top:12px;cursor:pointer"><div class="row"><div class="av">📊</div><div class="info"><div class="name">التقارير والإحصائيات</div><div class="sub">يومي، شهري، أكثر المدينين، تصدير PDF وExcel</div></div></div></div>
   <div class="tip" id="bkWarn" hidden style="background:#fef3c7;color:#92400e;cursor:pointer;margin-top:12px"></div>
   <div class="card" style="margin-top:12px">
@@ -236,9 +243,22 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
     <input type="date" id="oRecv">
     <label>تاريخ التسليم</label>
     <input type="date" id="oDeliv">
+    <label>صور الطلب</label>
+    <div class="phgrid" id="oPh"></div>
+    <div id="oColors"></div>
+    <div class="acts" style="margin:4px 0 12px"><button class="no" id="oAddPh">📷 إضافة صورة</button></div>
     <label class="chk"><input type="checkbox" id="oLink" checked> إضافة قيمة الطلب كدين على حساب الزبون</label>
     <div class="acts"><button class="no" id="oCancel">إلغاء</button><button class="ok" id="oSave">حفظ</button></div>
     <div class="acts" style="margin-top:8px"><button class="no" id="oDel" style="color:var(--r)" hidden>🗑 حذف الطلب</button></div>
+  </div>
+</div>
+
+<div class="modal" id="phModal">
+  <div class="sheet tall">
+    <img id="phImg" alt="" style="width:100%;border-radius:12px;max-height:55vh;object-fit:contain;background:#f2f4f3">
+    <div class="cols" id="phCols" style="margin-top:10px"></div>
+    <div class="acts"><button class="no" id="phDesc">➕ الألوان للوصف</button><button class="no" id="phDel" style="color:var(--r)">🗑 حذف الصورة</button></div>
+    <div class="acts" style="margin-top:8px"><button class="ok" id="phClose">إغلاق</button></div>
   </div>
 </div>
 
@@ -276,6 +296,15 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
       <button class="ok" id="impMerge" style="background:var(--g2)">دمج</button>
       <button class="no" id="impCancel" style="flex-basis:100%">إلغاء</button>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="odModal">
+  <div class="sheet tall">
+    <h3>⏰ ديون متأخرة</h3>
+    <div class="heard">زبائن عندهم دين عمره 3 أيام أو أكثر ولسا ما انسدّد. التسديدات بتنحسب على أقدم دين أول.</div>
+    <div id="odList"></div>
+    <div class="acts" style="margin-top:12px"><button class="no" id="odClose">إغلاق</button><button class="ok" id="odSms">📩 تذكير بالرسائل للكل</button></div>
   </div>
 </div>
 
@@ -325,7 +354,7 @@ let orders=loadJson("orders_v1",[]);
 const saveOrders=()=>safeSet("orders_v1",JSON.stringify(orders));
 let mode="debt", open={};
 const $=id=>document.getElementById(id);
-const persist=()=>safeSet(KEY,JSON.stringify(data));
+const persist=()=>{const ok=safeSet(KEY,JSON.stringify(data));queueSched();return ok};
 const fmt=n=>(Math.round(n*100)/100).toLocaleString("en-US");
 
 function norm(s){
@@ -439,12 +468,14 @@ function render(){
   $("dRem").textContent=fmt(all);$("dDebt").textContent=fmt(dTot);$("dPaid").textContent=fmt(pTot);$("dCust").textContent=everyone.length;
   $("tip").hidden=data.length>0;
   renderOrders();
+  renderOverdue();
   bkInfo();
   if(!$("tab-reports").hidden)renderReport();
   if(!names.length){$("list").innerHTML=q?'<div class="empty">ما في نتائج للبحث.</div>':'<div class="empty">ما في زبائن بعد.<br>اضغط المايك وسجّل أول دين، أو أضف زبون من الزر فوق.</div>';return}
+  const odm=new Map(overdueList(todayStr()).map(x=>[x.name,x]));
   $("list").innerHTML=names.map(n=>{
     const ops=by[n]||[],s=sum(ops),ph=phones[n]||"";
-    return `<div class="card"><div class="row" data-n="${esc(n)}"><div class="av">${esc(n.trim().charAt(0))}</div><div class="info"><div class="name">${esc(n)}</div><div class="sub">${ph?`<span dir="ltr">${esc(ph)}</span> · `:""}${ops.length} عمليات</div></div><span class="amt ${s<=0?"zero":""}">${fmt(s)} ₪</span></div></div>`;
+    return `<div class="card"><div class="row" data-n="${esc(n)}"><div class="av">${esc(n.trim().charAt(0))}</div><div class="info"><div class="name">${esc(n)}</div><div class="sub">${ph?`<span dir="ltr">${esc(ph)}</span> · `:""}${ops.length} عمليات${odm.has(n)?` · <span style="color:var(--r)">⏰ متأخر ${odm.get(n).days} يوم</span>`:""}</div></div><span class="amt ${s<=0?"zero":""}">${fmt(s)} ₪</span></div></div>`;
   }).join("");
 }
 const sum=a=>a.reduce((s,d)=>s+d.amount,0);
@@ -601,7 +632,8 @@ function bkInfo(){
 const cks=o=>crc32(enc8(JSON.stringify({debts:o.debts,customers:o.customers||{},orders:o.orders||[]}))).toString(16);
 $("bkSave").onclick=async()=>{
   const day=new Date().toISOString().slice(0,10);
-  const obj={app:"debts",version:2,exportedAt:new Date().toISOString(),debts:data,customers:phones,orders:orders};obj.checksum=cks(obj);
+  const obj={app:"debts",version:3,exportedAt:new Date().toISOString(),debts:data,customers:phones,orders:orders};obj.checksum=cks(obj);
+  try{obj.photos=await pAll()}catch(e){obj.photos=[]}
   try{
     await saveFile("debts-backup-"+day+".json",JSON.stringify(obj),"application/json");
     localStorage.setItem("last_backup",new Date().toISOString());bkInfo();
@@ -622,8 +654,9 @@ $("impFile").onchange=()=>{
       const cust={};
       if(o.customers&&typeof o.customers==="object")Object.keys(o.customers).forEach(k=>{if(typeof o.customers[k]==="string")cust[k]=o.customers[k]});
       const ords=Array.isArray(o.orders)?o.orders.filter(x=>x&&x.id!=null&&typeof x.no==="number"&&typeof x.name==="string"&&x.name.trim()&&["wash","ready","done"].includes(x.status)&&typeof x.value==="number"&&isFinite(x.value)&&x.value>=0&&typeof x.recv==="string"):[];
-      pending={debts,cust,orders:ords};
-      $("impInfo").textContent="الملف فيه "+debts.length+" عملية و"+Object.keys(cust).length+" رقم هاتف و"+ords.length+" طلب. عندك حالياً "+data.length+" عملية.";
+      const phs=Array.isArray(o.photos)?o.photos.filter(x=>x&&typeof x.id==="string"&&typeof x.data==="string"&&x.data.startsWith("data:image/")):[];
+      pending={debts,cust,orders:ords,photos:phs};
+      $("impInfo").textContent="الملف فيه "+debts.length+" عملية و"+Object.keys(cust).length+" رقم هاتف و"+ords.length+" طلب"+(phs.length?" و"+phs.length+" صورة":"")+". عندك حالياً "+data.length+" عملية.";
       $("impModal").classList.add("show");
     }catch(e){alert("الملف مش نسخة احتياطية صالحة")}
   };
@@ -633,6 +666,7 @@ $("impFile").onchange=()=>{
 $("impCancel").onclick=()=>{pending=null;$("impModal").classList.remove("show")};
 function applyImport(replace){
   if(!pending)return;
+  const phsToRestore=pending.photos||[];
   try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones,orders:orders}))}catch(e){}
   if(replace){
     const seen=new Set();
@@ -646,6 +680,7 @@ function applyImport(replace){
     const oi=new Set(orders.map(x=>x.id));pending.orders.forEach(x=>{if(!oi.has(x.id)){oi.add(x.id);orders.push(x)}});
   }
   persist();savePhones();saveOrders();pending=null;
+  (async()=>{try{for(const p of phsToRestore)await pPut({id:p.id,orderId:p.orderId,data:p.data,colors:p.colors||[]})}catch(e){}renderOrders()})();
   $("impModal").classList.remove("show");render();alert("تم الاستيراد");
 }
 $("impReplace").onclick=()=>applyImport(true);
@@ -755,6 +790,7 @@ $("pDel").onclick=()=>{
   const n=curName,ops=data.filter(d=>d.name===n);
   if(!confirm("حذف الزبون «"+n+"» نهائياً مع كل عملياته ("+ops.length+" عملية، المتبقي "+fmt(sum(ops))+" ₪"+(orders.filter(o=>o.name===n).length?"، "+orders.filter(o=>o.name===n).length+" طلب":"")+")؟")) return;
   try{localStorage.setItem("debts_prev_backup",JSON.stringify({at:new Date().toISOString(),debts:data,customers:phones,orders:orders}))}catch(e){}
+  orders.filter(o=>o.name===n).forEach(o=>(o.photos||[]).forEach(i=>pDel(i).catch(()=>{})));
   data=data.filter(d=>d.name!==n);orders=orders.filter(o=>o.name!==n);saveOrders();delete phones[n];sel.delete(n);
   persist();savePhones();$("profModal").classList.remove("show");render();
 };
@@ -770,7 +806,8 @@ function renderOrders(){
   let list=orders.filter(o=>(ofilter==="all"||o.status===ofilter)&&(!q||o.name.includes(q)||String(o.no)===q||(o.desc||"").includes(q)));
   list.sort((a,b)=>(a.status==="done")-(b.status==="done")||b.no-a.no);
   if(!list.length){$("olist").innerHTML='<div class="empty">'+(orders.length?"ما في طلبات مطابقة.":"ما في طلبات بعد.<br>اضغط + لإضافة أول طلب غسيل.")+'</div>';return}
-  $("olist").innerHTML=list.map(o=>`<div class="card" data-o="${o.id}"><div class="row"><div class="info"><div class="name">#${o.no} · ${esc(o.name)}</div><div class="sub">${esc(o.desc||"بدون وصف")}</div></div><span class="badge b-${o.status}">${ST[o.status]}</span></div><div class="row" style="margin-top:8px;justify-content:space-between"><span class="sub">استلام ${fmtD(o.recv)}${o.deliv?" · تسليم "+fmtD(o.deliv):""}</span><b style="color:var(--g)">${fmt(o.value)} ₪</b></div>${o.status!=="done"?`<button class="nx" data-adv="${o.id}">${o.status==="wash"?"✔ تحديد جاهز":"📦 تم التسليم"}</button>`:""}</div>`).join("");
+  $("olist").innerHTML=list.map(o=>`<div class="card" data-o="${o.id}"><div class="row">${o.photos&&o.photos.length?`<div class="thumb" data-ph="${o.photos[0]}"></div>`:""}<div class="info"><div class="name">#${o.no} · ${esc(o.name)}</div><div class="sub">${esc(o.desc||"بدون وصف")}</div>${o.colors&&o.colors.length?`<div class="sub">🎨 ${o.colors.map(c=>esc(c.n)).join("، ")}</div>`:""}</div><span class="badge b-${o.status}">${ST[o.status]}</span></div><div class="row" style="margin-top:8px;justify-content:space-between"><span class="sub">استلام ${fmtD(o.recv)}${o.deliv?" · تسليم "+fmtD(o.deliv):""}</span><b style="color:var(--g)">${fmt(o.value)} ₪</b></div>${o.status!=="done"?`<button class="nx" data-adv="${o.id}">${o.status==="wash"?"✔ تحديد جاهز":"📦 تم التسليم"}</button>`:""}</div>`).join("");
+  hydrateThumbs();
 }
 $("oq").oninput=renderOrders;
 $("ofl").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;ofilter=b.dataset.f;document.querySelectorAll("#ofl button").forEach(x=>x.classList.toggle("act",x===b));renderOrders()};
@@ -808,13 +845,18 @@ function openOrd(id,name){
   setOSt(oEdit?oEdit.status:"wash");
   $("oLink").checked=oEdit?!!(oEdit.opId&&data.some(x=>x.id===oEdit.opId)):true;
   $("oDel").hidden=!oEdit;
+  oPh=[];oPhDel=[];renderOPh();
+  if(oEdit&&oEdit.photos&&oEdit.photos.length){
+    const cur=oEdit;
+    Promise.all(cur.photos.map(i=>pGet(i).catch(()=>null))).then(rs=>{if(oEdit===cur){oPh=rs.filter(Boolean).map(r=>({id:r.id,data:r.data,colors:r.colors||[]}));renderOPh()}});
+  }
   $("ordModal").classList.add("show");
 }
 $("addOrd").onclick=()=>openOrd(null);
 $("pAddOrd").onclick=()=>openOrd(null,curName);
 $("oCancel").onclick=()=>$("ordModal").classList.remove("show");
 $("pView").addEventListener("click",e=>{const b=e.target.closest("[data-oopen]");if(b)openOrd(b.dataset.oopen)});
-$("oSave").onclick=()=>{
+$("oSave").onclick=async()=>{
   let name=$("oName").value.trim().replace(/\s+/g," ");const desc=$("oDesc").value.trim();
   const value=$("oVal").value===""?0:parseFloat($("oVal").value);
   const recv=$("oRecv").value||todayStr(),deliv=$("oDeliv").value,link=$("oLink").checked;
@@ -835,12 +877,16 @@ $("oSave").onclick=()=>{
     delete o.opId;
   }
   if(!oEdit)orders.push(o);
+  $("oSave").disabled=true;
+  await savePhotos(o);
+  $("oSave").disabled=false;
   oEdit=null;$("ordModal").classList.remove("show");afterOrder();
 };
 $("oDel").onclick=()=>{
   if(!oEdit)return;
   const linked=oEdit.opId&&data.some(x=>x.id===oEdit.opId);
   if(!confirm("حذف الطلب #"+oEdit.no+"؟"+(linked?" وبينحذف كمان دينه من حساب الزبون.":"")))return;
+  (oEdit.photos||[]).forEach(i=>pDel(i).catch(()=>{}));
   data=data.filter(x=>x.orderId!==oEdit.id);
   orders=orders.filter(x=>x.id!==oEdit.id);
   oEdit=null;$("ordModal").classList.remove("show");afterOrder();
@@ -1117,6 +1163,215 @@ autoSnap();
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 if(CORRUPT.length)setTimeout(()=>alert("تعذّر قراءة جزء من البيانات المحفوظة. حفظنا نسخة منه تلقائياً. افتح «النسخ التلقائية» من الصفحة الرئيسية لاسترجاع آخر نسخة سليمة."),400);
 
+
+// ===== Overdue debts alert =====
+const OVERDUE_DAYS=3;
+const dayNum=ds=>{const [y,m,d]=ds.split("-").map(Number);return Date.UTC(y,m-1,d)/864e5};
+function overdueList(asOfDs){
+  const today=dayNum(asOfDs),by={};
+  data.filter(d=>dayNum(dayStr(d.date))<=today).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id).forEach(d=>(by[d.name]=by[d.name]||[]).push(d));
+  const res=[];
+  Object.keys(by).forEach(n=>{
+    const q=[];
+    by[n].forEach(d=>{
+      if(d.amount>0)q.push({day:dayNum(dayStr(d.date)),rem:d.amount});
+      else{let pay=-d.amount;while(pay>1e-9&&q.length){const x=q[0],u=Math.min(x.rem,pay);x.rem-=u;pay-=u;if(x.rem<=1e-9)q.shift()}}
+    });
+    const od=q.filter(x=>today-x.day>=OVERDUE_DAYS);
+    if(od.length)res.push({name:n,amount:od.reduce((a,x)=>a+x.rem,0),days:today-od[0].day,total:q.reduce((a,x)=>a+x.rem,0)});
+  });
+  return res.sort((a,b)=>b.amount-a.amount);
+}
+function custWord(n){return n===1?"زبون واحد متأخر":n===2?"زبونان متأخران":(n<=10?n+" زبائن":n+" زبون")+" متأخرين"}
+function renderOverdue(){
+  const od=overdueList(todayStr()),c=$("odCard");
+  if(!od.length){c.hidden=true;return}
+  c.hidden=false;
+  $("odTitle").textContent=custWord(od.length)+" عن التسديد";
+  $("odSub").textContent="أكثر من "+OVERDUE_DAYS+" أيام · المبلغ المتأخر "+fmt(od.reduce((a,x)=>a+x.amount,0))+" ₪";
+}
+function openOverdue(){
+  const od=overdueList(todayStr());
+  $("odList").innerHTML=od.length?od.map(x=>`<div class="op" data-odn="${esc(x.name)}" style="cursor:pointer"><div class="r1"><span>${esc(x.name)}</span><span style="color:var(--r);font-weight:700;font-size:15px">${fmt(x.amount)} ₪</span></div><div class="r2"><span>متأخر ${x.days} يوم${x.total>x.amount+1e-9?" · الرصيد الكلي "+fmt(x.total)+" ₪":""}</span><span>${phones[x.name]?`<span dir="ltr">${esc(phones[x.name])}</span>`:"⚠️ لا يوجد رقم"}</span></div></div>`).join(""):'<div class="empty">ما في ديون متأخرة 👍</div>';
+  $("odSms").hidden=!od.length;
+  $("odModal").classList.add("show");
+}
+$("odCard").onclick=openOverdue;
+$("odClose").onclick=()=>$("odModal").classList.remove("show");
+$("odList").onclick=e=>{const r=e.target.closest("[data-odn]");if(r){$("odModal").classList.remove("show");openProf(r.dataset.odn)}};
+$("odSms").onclick=()=>{
+  const od=overdueList(todayStr());
+  $("odModal").classList.remove("show");
+  sel=new Set(od.map(x=>x.name));
+  $("smsBtn").click();
+  $("smsText").value=TPL[3][1];updCnt();
+};
+// ---- local notifications (09:00 daily while there are overdue customers)
+const LN=()=>(IS_NATIVE&&Capacitor.Plugins.LocalNotifications)||null;
+let schedT=null;
+function queueSched(){clearTimeout(schedT);schedT=setTimeout(scheduleNotifs,1500)}
+function notifBody(od){
+  const top=od.slice(0,3).map(x=>x.name+" ("+fmt(x.amount)+" ₪)").join("، ");
+  if(od.length===1)return od[0].name+" لم يسدد منذ "+od[0].days+" أيام: "+fmt(od[0].amount)+" ₪";
+  return custWord(od.length)+" عن التسديد: "+top+(od.length>3?" وغيرهم":"");
+}
+async function scheduleNotifs(){
+  const ln=LN();if(!ln)return;
+  try{
+    let p=await ln.checkPermissions();
+    if(p.display==="prompt"||p.display==="prompt-with-rationale")p=await ln.requestPermissions();
+    if(p.display!=="granted")return;
+    const pend=await ln.getPending();
+    if(pend.notifications&&pend.notifications.length)await ln.cancel({notifications:pend.notifications.map(x=>({id:x.id}))});
+    const now=new Date(),list=[];
+    for(let i=0;i<14;i++){
+      const at=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i,9,0,0);
+      if(at<=now)continue;
+      const od=overdueList(dayStr(at.toISOString()));
+      if(!od.length)continue;
+      list.push({id:2000+i,title:"⏰ ديون متأخرة",body:notifBody(od),schedule:{at,allowWhileIdle:true},smallIcon:"ic_stat_debts",extra:{kind:"overdue"}});
+    }
+    if(list.length)await ln.schedule({notifications:list});
+  }catch(e){}
+}
+try{const ln=LN();if(ln&&ln.addListener)ln.addListener("localNotificationActionPerformed",()=>{showTab("home");openOverdue()})}catch(e){}
+
+// ===== Order photos (IndexedDB) =====
+let _db=null;
+function idb(){return _db||(_db=new Promise((res,rej)=>{const q=indexedDB.open("debts_photos",1);q.onupgradeneeded=()=>q.result.createObjectStore("photos",{keyPath:"id"});q.onsuccess=()=>res(q.result);q.onerror=()=>{_db=null;rej(q.error)}}))}
+const ptx=(mode,fn)=>idb().then(db=>new Promise((res,rej)=>{const t=db.transaction("photos",mode),r=fn(t.objectStore("photos"));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}));
+const pGet=id=>ptx("readonly",s=>s.get(id));
+const pPut=rec=>ptx("readwrite",s=>s.put(rec));
+const pDel=id=>ptx("readwrite",s=>s.delete(id));
+const pAll=()=>ptx("readonly",s=>s.getAll());
+const newPid=()=>"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+// ===== Colors =====
+const CN=[["أبيض","#FFFFFF"],["أسود","#111111"],["رمادي","#808080"],["رمادي فاتح","#C4C4C4"],["رمادي غامق","#454545"],
+["أحمر","#D32F2F"],["عنابي","#7B1E2B"],["وردي","#F06292"],["وردي فاتح","#F8C8D8"],["فوشيا","#D81B7A"],
+["برتقالي","#F57C00"],["خوخي","#FFAB91"],["أصفر","#FDD835"],["خردلي","#C9A227"],["بيج","#D9C3A0"],["كريمي","#F5EBD5"],
+["بني","#6D4C41"],["جملي","#A67B5B"],["أخضر","#388E3C"],["أخضر فاتح","#8BC34A"],["زيتي","#6B7A2A"],["أخضر غامق","#1B5E20"],
+["تركوازي","#26A69A"],["سماوي","#4FC3F7"],["أزرق فاتح","#90CAF9"],["أزرق","#1E6FD9"],["أزرق ملكي","#2A4FA8"],["كحلي","#1A237E"],
+["بنفسجي","#7B1FA2"],["لافندر","#B39DDB"],["موف","#9C4F96"]];
+function rgb2lab(r,g,b){
+  const f=v=>{v/=255;return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4)};
+  const R=f(r),G=f(g),B=f(b);
+  const X=(R*0.4124+G*0.3576+B*0.1805)/0.95047,Y=R*0.2126+G*0.7152+B*0.0722,Z=(R*0.0193+G*0.1192+B*0.9505)/1.08883;
+  const h=t=>t>0.008856?Math.cbrt(t):7.787*t+16/116;
+  return[116*h(Y)-16,500*(h(X)-h(Y)),200*(h(Y)-h(Z))];
+}
+const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const CNL=CN.map(c=>({n:c[0],lab:rgb2lab(...hex2rgb(c[1]))}));
+function colorName(r,g,b){
+  const l=rgb2lab(r,g,b);let best=null,bd=1e9;
+  CNL.forEach(c=>{const d=(c.lab[0]-l[0])**2+(c.lab[1]-l[1])**2+(c.lab[2]-l[2])**2;if(d<bd){bd=d;best=c.n}});
+  return best;
+}
+const toHex=(r,g,b)=>"#"+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,"0")).join("");
+function medianCut(px,k){
+  let boxes=[px];
+  while(boxes.length<k){
+    let bi=-1,best=0,ch=0;
+    boxes.forEach((b,i)=>{
+      if(b.length<2)return;
+      const rg=[0,1,2].map(c=>{let mn=255,mx=0;b.forEach(p=>{if(p[c]<mn)mn=p[c];if(p[c]>mx)mx=p[c]});return mx-mn});
+      const m=Math.max(...rg),w=b.reduce((a,p)=>a+p[3],0),sc=m*Math.sqrt(w);
+      if(m>0&&sc>best){best=sc;bi=i;ch=rg.indexOf(m)}
+    });
+    if(bi<0)break;
+    const b=boxes[bi].slice().sort((x,y)=>x[ch]-y[ch]),tot=b.reduce((a,p)=>a+p[3],0);
+    let acc=0,cut=1;
+    for(let i=0;i<b.length;i++){acc+=b[i][3];if(acc>=tot/2){cut=Math.max(1,Math.min(b.length-1,i+1));break}}
+    boxes.splice(bi,1,b.slice(0,cut),b.slice(cut));
+  }
+  return boxes.map(b=>{const t=b.reduce((a,p)=>a+p[3],0);return{r:b.reduce((a,p)=>a+p[0]*p[3],0)/t,g:b.reduce((a,p)=>a+p[1]*p[3],0)/t,b:b.reduce((a,p)=>a+p[2]*p[3],0)/t,w:t}});
+}
+function colorsOf(canvas){
+  const S=64,k=Math.min(1,S/Math.max(canvas.width,canvas.height));
+  const w=Math.max(1,Math.round(canvas.width*k)),h=Math.max(1,Math.round(canvas.height*k));
+  const c=document.createElement("canvas");c.width=w;c.height=h;
+  const x=c.getContext("2d");x.drawImage(canvas,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,px=[];
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const o=(j*w+i)*4;if(d[o+3]<128)continue;
+    const dx=(i+.5)/w*2-1,dy=(j+.5)/h*2-1,r=Math.min(1,Math.hypot(dx,dy)/1.2);
+    px.push([d[o],d[o+1],d[o+2],0.35+0.65*(1-r)]);
+  }
+  if(!px.length)return[];
+  const groups={};let tot=0;
+  medianCut(px,8).forEach(b=>{
+    const n=colorName(b.r,b.g,b.b),g=groups[n]||(groups[n]={w:0,r:0,g:0,b:0});
+    g.w+=b.w;g.r+=b.r*b.w;g.g+=b.g*b.w;g.b+=b.b*b.w;tot+=b.w;
+  });
+  return Object.keys(groups).map(n=>{const g=groups[n];return{n,h:toHex(g.r/g.w,g.g/g.w,g.b/g.w),p:Math.round(g.w/tot*100)}})
+    .filter(c=>c.p>=6).sort((a,b)=>b.p-a.p).slice(0,4);
+}
+const colorChips=cs=>(cs||[]).map(c=>`<span class="cc"><i style="background:${c.h}"></i>${esc(c.n)} ${c.p!=null?c.p+"%":""}</span>`).join("");
+
+// ---- photo pipeline
+const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+async function shrink(src,max){
+  const i=await loadImg(src),k=Math.min(1,max/Math.max(i.width,i.height));
+  const c=document.createElement("canvas");c.width=Math.max(1,Math.round(i.width*k));c.height=Math.max(1,Math.round(i.height*k));
+  const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);
+  return c;
+}
+async function processPhoto(src){const c=await shrink(src,900);return{data:c.toDataURL("image/jpeg",0.72),colors:colorsOf(c)}}
+function pickPhoto(){
+  const cam=IS_NATIVE&&Capacitor.Plugins.Camera;
+  if(cam)return cam.getPhoto({quality:85,width:1280,correctOrientation:true,resultType:"dataUrl",source:"PROMPT",promptLabelHeader:"صورة الطلب",promptLabelCancel:"إلغاء",promptLabelPhoto:"من المعرض",promptLabelPicture:"التقاط صورة"}).then(r=>r.dataUrl).catch(()=>null);
+  return new Promise(res=>{
+    const i=document.createElement("input");i.type="file";i.accept="image/*";
+    i.onchange=()=>{const f=i.files[0];if(!f)return res(null);const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>res(null);fr.readAsDataURL(f)};
+    i.click();
+  });
+}
+let oPh=[],oPhDel=[],phIdx=-1;
+function renderOPh(){
+  $("oPh").innerHTML=oPh.map((p,i)=>`<div class="ph" data-pi="${i}" style="background-image:url(${p.data})"></div>`).join("");
+  $("oColors").innerHTML=oPh.length&&oPh[0].colors&&oPh[0].colors.length?'<div class="sub" style="margin-bottom:4px">🎨 ألوان الصورة الأولى</div>'+colorChips(oPh[0].colors):"";
+}
+$("oAddPh").onclick=async()=>{
+  const b=$("oAddPh");b.disabled=true;
+  try{
+    const src=await pickPhoto();
+    if(src){const r=await processPhoto(src);oPh.push({id:newPid(),data:r.data,colors:r.colors,isNew:true});renderOPh()}
+  }catch(e){alert("تعذّر قراءة الصورة")}
+  b.disabled=false;
+};
+$("oPh").onclick=e=>{
+  const t=e.target.closest("[data-pi]");if(!t)return;
+  phIdx=+t.dataset.pi;const p=oPh[phIdx];if(!p)return;
+  $("phImg").src=p.data;
+  $("phCols").innerHTML=p.colors&&p.colors.length?colorChips(p.colors):'<div class="sub">ما انحددت ألوان لهالصورة</div>';
+  $("phModal").classList.add("show");
+};
+$("phClose").onclick=()=>$("phModal").classList.remove("show");
+$("phDel").onclick=()=>{
+  const p=oPh[phIdx];if(!p||!confirm("حذف هالصورة؟"))return;
+  if(!p.isNew)oPhDel.push(p.id);
+  oPh.splice(phIdx,1);phIdx=-1;renderOPh();$("phModal").classList.remove("show");
+};
+$("phDesc").onclick=()=>{
+  const p=oPh[phIdx];if(!p||!p.colors||!p.colors.length){return}
+  const base=$("oDesc").value.replace(/\s*ألوان:.*$/,"").trim();
+  $("oDesc").value=(base?base+" - ":"")+"ألوان: "+p.colors.map(c=>c.n).join("، ");
+  $("phModal").classList.remove("show");
+};
+async function savePhotos(o){
+  try{
+    for(const id of oPhDel)await pDel(id);
+    for(const p of oPh)if(p.isNew)await pPut({id:p.id,orderId:o.id,data:p.data,colors:p.colors});
+    if(oPh.length){o.photos=oPh.map(p=>p.id);o.colors=(oPh[0].colors||[]).slice(0,3).map(c=>({n:c.n,h:c.h}))}
+    else{delete o.photos;delete o.colors}
+  }catch(e){alert("تعذّر حفظ الصور")}
+  oPh=[];oPhDel=[];
+}
+function hydrateThumbs(){
+  document.querySelectorAll("#olist .thumb[data-ph]").forEach(el=>pGet(el.dataset.ph).then(r=>{if(r)el.style.backgroundImage="url("+r.data+")";else el.remove()}).catch(()=>el.remove()));
+}
+
+queueSched();
 render();
 </script>
 </body>
