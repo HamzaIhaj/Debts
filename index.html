@@ -71,7 +71,10 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
 .srow .sn{flex:1;font-weight:700;font-size:15px}
 .srow .sn small{display:block;font-weight:400;color:var(--m);font-size:12px}
 .srow input[type=tel]{width:112px;padding:8px;border:1px solid #cfd6d3;border-radius:8px;font-size:14px;font-family:inherit;direction:ltr;text-align:left}
-.sheet.tall{max-height:92vh;overflow:auto}
+.sheet.tall{max-height:92vh;overflow:auto;padding-bottom:0}
+.stk{position:sticky;bottom:0;background:#fff;padding:10px 0 calc(14px + env(safe-area-inset-bottom));margin-top:8px;box-shadow:0 -8px 8px -8px #0003;z-index:2}
+.stk .acts{margin-top:0}.stk .acts+.acts{margin-top:8px}
+.lastm{color:var(--g2)!important}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
 .chips button{padding:8px 10px;border-radius:18px;border:1px solid var(--g);background:#fff;color:var(--g);font-size:13px}
 .sheet textarea{width:100%;min-height:90px;padding:12px;font-size:16px;border:1px solid #cfd6d3;border-radius:12px;font-family:inherit;margin:4px 0 6px}
@@ -215,7 +218,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
       <div id="pLog"></div>
       <div class="acts" style="margin-top:14px"><button class="ok" id="pAdd" style="background:var(--g2)">＋ دين / تسديد</button><button class="ok" id="pAddOrd" style="background:var(--g2)">🧺 طلب جديد</button></div>
       <div class="acts" style="margin-top:8px"><button class="no" id="pEdit">✏️ تعديل</button><button class="no" id="pDel" style="color:var(--r)">🗑 حذف الزبون</button></div>
-      <div class="acts" style="margin-top:8px"><button class="ok" id="pClose">إغلاق</button></div>
+      <div class="stk"><div class="acts"><button class="ok" id="pClose">إغلاق</button></div></div>
     </div>
     <div id="pForm" hidden>
       <h3 id="pFormT">تعديل الزبون</h3>
@@ -223,7 +226,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
       <input type="text" id="pfName">
       <label>رقم الهاتف</label>
       <div class="addc"><input type="tel" id="pfPhone" placeholder="اختياري" style="direction:ltr;text-align:left"><button class="pk" id="pfPick" hidden aria-label="من جهات الاتصال">📇</button></div>
-      <div class="acts" style="margin-top:6px"><button class="no" id="pfCancel">إلغاء</button><button class="ok" id="pfSave">حفظ</button></div>
+      <div class="stk"><div class="acts"><button class="no" id="pfCancel">إلغاء</button><button class="ok" id="pfSave">حفظ</button></div></div>
     </div>
   </div>
 </div>
@@ -248,8 +251,8 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
     <div id="oColors"></div>
     <div class="acts" style="margin:4px 0 12px"><button class="no" id="oAddPh">📷 إضافة صورة</button></div>
     <label class="chk"><input type="checkbox" id="oLink" checked> إضافة قيمة الطلب كدين على حساب الزبون</label>
-    <div class="acts"><button class="no" id="oCancel">إلغاء</button><button class="ok" id="oSave">حفظ</button></div>
-    <div class="acts" style="margin-top:8px"><button class="no" id="oDel" style="color:var(--r)" hidden>🗑 حذف الطلب</button></div>
+    <div class="stk"><div class="acts"><button class="no" id="oCancel">إلغاء</button><button class="ok" id="oSave">حفظ</button></div>
+    <div class="acts"><button class="no" id="oDel" style="color:var(--r)" hidden>🗑 حذف الطلب</button></div></div>
   </div>
 </div>
 
@@ -258,7 +261,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
     <img id="phImg" alt="" style="width:100%;border-radius:12px;max-height:55vh;object-fit:contain;background:#f2f4f3">
     <div class="cols" id="phCols" style="margin-top:10px"></div>
     <div class="acts"><button class="no" id="phDesc">➕ الألوان للوصف</button><button class="no" id="phDel" style="color:var(--r)">🗑 حذف الصورة</button></div>
-    <div class="acts" style="margin-top:8px"><button class="ok" id="phClose">إغلاق</button></div>
+    <div class="stk"><div class="acts"><button class="ok" id="phClose">إغلاق</button></div></div>
   </div>
 </div>
 
@@ -304,7 +307,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
     <h3>⏰ ديون متأخرة</h3>
     <div class="heard">زبائن عندهم دين عمره 3 أيام أو أكثر ولسا ما انسدّد. التسديدات بتنحسب على أقدم دين أول.</div>
     <div id="odList"></div>
-    <div class="acts" style="margin-top:12px"><button class="no" id="odClose">إغلاق</button><button class="ok" id="odSms">📩 تذكير بالرسائل للكل</button></div>
+    <div class="stk"><div class="acts"><button class="no" id="odClose">إغلاق</button><button class="ok" id="odSms">📩 تذكير بالرسائل للكل</button></div></div>
   </div>
 </div>
 
@@ -313,7 +316,7 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
     <h3>🕑 النسخ التلقائية</h3>
     <div class="heard">التطبيق بياخد نسخة تلقائية مرة باليوم عند فتحه (بيحتفظ بآخر 5 نسخ)، وبيحفظ نسخة أمان قبل أي حذف أو استيراد أو استرجاع.</div>
     <div id="snapList"></div>
-    <div class="acts" style="margin-top:12px"><button class="no" id="snapClose">إغلاق</button></div>
+    <div class="stk"><div class="acts"><button class="no" id="snapClose">إغلاق</button></div></div>
   </div>
 </div>
 
@@ -332,11 +335,11 @@ nav #mic.on{background:var(--r);animation:p 1s infinite}
     <div class="cnt" id="smsCnt"></div>
     <div id="prev"></div>
     <div class="sts" id="sts"></div>
-    <div class="acts" style="margin-top:8px">
+    <div class="stk"><div class="acts">
       <button class="no" id="smsClose">إغلاق</button>
       <button class="no" id="smsPrev">👁 معاينة</button>
       <button class="ok" id="smsSend">إرسال</button>
-    </div>
+    </div></div>
   </div>
 </div>
 
@@ -509,7 +512,7 @@ function renderSms(){
   const b=balances();
   const names=visNames();
   const rdy=new Set(orders.filter(o=>o.status==="ready").map(o=>o.name));
-  $("sList").innerHTML=names.length?names.map(n=>`<div class="srow"><input type="checkbox" data-sel="${esc(n)}" ${sel.has(n)?"checked":""}><div class="sn">${esc(n)}<small>${b[n]>0?"عليه "+fmt(b[n])+" ₪":"لا دين"}${rdy.has(n)?" · 🧺 طلب جاهز":""}</small></div><input type="tel" data-ph="${esc(n)}" value="${esc(phones[n]||"")}" placeholder="رقم الهاتف">${CAN_PICK?`<button class="pk" data-pick="${esc(n)}" aria-label="من جهات الاتصال">📇</button>`:""}</div>`).join(""):'<div class="empty">'+(allNames().length?"ما في نتائج.":"ما في زبائن بعد. أضف زبون من الأسفل.")+'</div>';
+  $("sList").innerHTML=names.length?names.map(n=>`<div class="srow"><input type="checkbox" data-sel="${esc(n)}" ${sel.has(n)?"checked":""}><div class="sn">${esc(n)}<small>${b[n]>0?"عليه "+fmt(b[n])+" ₪":"لا دين"}${rdy.has(n)?" · 🧺 طلب جاهز":""}</small><small class="lastm">${esc(lastTxt(n))}</small></div><input type="tel" data-ph="${esc(n)}" value="${esc(phones[n]||"")}" placeholder="رقم الهاتف">${CAN_PICK?`<button class="pk" data-pick="${esc(n)}" aria-label="من جهات الاتصال">📇</button>`:""}</div>`).join(""):'<div class="empty">'+(allNames().length?"ما في نتائج.":"ما في زبائن بعد. أضف زبون من الأسفل.")+'</div>';
   $("chips").innerHTML=TPL.map((t,i)=>`<button data-t="${i}">${t[0]}</button>`).join("");
   selCount();updCnt();
 }
@@ -561,6 +564,9 @@ $("smsPrev").onclick=()=>{
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const WHY={1:"فشل الإرسال",2:"وضع الطيران أو الشبكة مغلقة",3:"خطأ في الرسالة",4:"لا توجد خدمة شبكة","-1":"لم يصل تأكيد الإرسال"};
 let sending=false;
+let lastSms=loadJson("sms_last_v1",{});if(!lastSms||typeof lastSms!=="object"||Array.isArray(lastSms))lastSms={};
+const markSent=n=>{lastSms[n]=new Date().toISOString();safeSet("sms_last_v1",JSON.stringify(lastSms))};
+const lastTxt=n=>{const v=lastSms[n];if(!v)return "لم تُرسل له رسالة";const d=new Date(v);if(isNaN(d))return "";const days=Math.round((Date.UTC(...(x=>[x.getFullYear(),x.getMonth(),x.getDate()])(new Date()))-Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);return "آخر رسالة: "+(days<=0?"اليوم":days===1?"أمس":"قبل "+days+" يوم")+" · "+d.toLocaleDateString("en-GB")+" "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})};
 $("smsSend").onclick=async()=>{
   if(sending)return;
   const t=targets();
@@ -578,18 +584,18 @@ $("smsSend").onclick=async()=>{
     try{
       if(SMSP){
         const r=await SMSP.send({phone:ph,message:msg});
-        if(r.ok){ok++;set(i,n,"✅ تم الإرسال —")}
+        if(r.ok){ok++;markSent(n);set(i,n,"✅ تم الإرسال —")}
         else set(i,n,(r.code===-1?"⚠️ ":"❌ ")+(WHY[r.code]||"فشل الإرسال")+" —");
       }else{
         location.href="sms:"+ph+"?body="+encodeURIComponent(msg);
-        ok++;set(i,n,"↗️ فُتح تطبيق الرسائل —");
+        ok++;markSent(n);set(i,n,"↗️ فُتح تطبيق الرسائل —");
         if(i<t.length-1){await sleep(1500);if(!confirm("كمّل للزبون التالي؟"))break}
       }
     }catch(e){set(i,n,"❌ "+(e&&e.message==="permission"?"لم تُمنح صلاحية SMS":"فشل")+" —")}
     await sleep(400);
   }
   $("sts").insertAdjacentHTML("beforeend",`<div><b>تم إرسال ${ok} من ${t.length}${ok<t.length?" · لم يُرسل "+(t.length-ok):""}</b></div>`);
-  sending=false;$("smsSend").disabled=false;
+  sending=false;$("smsSend").disabled=false;renderSms();
 };
 
 // ===== Tabs & hint =====
